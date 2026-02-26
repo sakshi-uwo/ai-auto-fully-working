@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
 import {
     Users, CheckCircle, XCircle, Clock, Calendar,
     Download, Funnel, MagnifyingGlass, FloppyDisk,
@@ -8,7 +8,7 @@ import {
     PencilLine, Trash, PlusCircle, IdentificationCard, Storefront, Money, UserPlus, ArrowsLeftRight,
     X, ArrowLeft as BackIcon
 } from '@phosphor-icons/react';
-import { API_BASE_URL } from '../../config/api';
+
 import socketService from '../../services/socket';
 
 const ManageAttendance = ({ setCurrentPage }) => {
@@ -60,10 +60,10 @@ const ManageAttendance = ({ setCurrentPage }) => {
         try {
             setLoading(true);
             const [workersRes, attendanceRes, statsRes, alertsRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/attendance/workers`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/attendance?date=${date}`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/attendance/stats`).catch(() => ({ data: { totalWorkers: 0, present: 0, absent: 0, late: 0, onLeave: 0, overtime: 0 } })),
-                axios.get(`${API_BASE_URL}/attendance/alerts`).catch(() => ({ data: [] }))
+                api.get('/attendance/workers').catch(() => ({ data: [] })),
+                api.get(`/attendance?date=${date}`).catch(() => ({ data: [] })),
+                api.get('/attendance/stats').catch(() => ({ data: { totalWorkers: 0, present: 0, absent: 0, late: 0, onLeave: 0, overtime: 0 } })),
+                api.get('/attendance/alerts').catch(() => ({ data: [] }))
             ]);
 
             setWorkers(workersRes.data);
@@ -84,7 +84,7 @@ const ManageAttendance = ({ setCurrentPage }) => {
 
     const fetchProjects = async () => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/projects`);
+            const res = await api.get('/projects');
             setProjects(res.data);
         } catch (error) {
             console.error("Error fetching projects:", error);
@@ -95,9 +95,9 @@ const ManageAttendance = ({ setCurrentPage }) => {
         e.preventDefault();
         try {
             if (selectedWorker) {
-                await axios.patch(`${API_BASE_URL}/attendance/workers/${selectedWorker._id}`, formData);
+                await api.patch(`/attendance/workers/${selectedWorker._id}`, formData);
             } else {
-                await axios.post(`${API_BASE_URL}/attendance/workers`, formData);
+                await api.post('/attendance/workers', formData);
             }
             setShowLaborForm(false);
             setSelectedWorker(null);
@@ -113,7 +113,7 @@ const ManageAttendance = ({ setCurrentPage }) => {
     const handleAssignLabor = async (e) => {
         e.preventDefault();
         try {
-            await axios.post(`${API_BASE_URL}/attendance/workers/${selectedWorker._id}/assign`, assignData);
+            await api.post(`/attendance/workers/${selectedWorker._id}/assign`, assignData);
             setShowAssignForm(false);
             setSelectedWorker(null);
             setAssignData({ project: '', block: '', shift: 'Morning', startDate: '', endDate: '' });
@@ -166,7 +166,7 @@ const ManageAttendance = ({ setCurrentPage }) => {
         setSaving(true);
         try {
             const updates = Object.values(attendance);
-            await axios.post(`${API_BASE_URL}/attendance`, updates);
+            await api.post('/attendance', updates);
             alert("Attendance and corrections saved successfully!");
         } catch (error) {
             console.error("Error saving attendance:", error);
@@ -410,7 +410,7 @@ const ManageAttendance = ({ setCurrentPage }) => {
                                                 <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
                                                     <button onClick={() => openEditForm(worker)} title="Edit Labor" style={{ background: '#f1f5f9', border: 'none', padding: '8px', borderRadius: '8px', cursor: 'pointer', color: '#475569' }}><PencilLine size={18} /></button>
                                                     <button onClick={() => openAssignForm(worker)} title="Assign to site" style={{ background: '#eff6ff', border: 'none', padding: '8px', borderRadius: '8px', cursor: 'pointer', color: '#0047AB' }}><ArrowsLeftRight size={18} /></button>
-                                                    <button onClick={() => { if (window.confirm('Deactivate this worker?')) axios.patch(`${API_BASE_URL}/attendance/workers/${worker._id}`, { status: 'Inactive' }); }} title="Deactivate" style={{ background: '#fff1f1', border: 'none', padding: '8px', borderRadius: '8px', cursor: 'pointer', color: '#dc2626' }}><Trash size={18} /></button>
+                                                    <button onClick={() => { if (window.confirm('Deactivate this worker?')) api.patch(`/attendance/workers/${worker._id}`, { status: 'Inactive' }); }} title="Deactivate" style={{ background: '#fff1f1', border: 'none', padding: '8px', borderRadius: '8px', cursor: 'pointer', color: '#dc2626' }}><Trash size={18} /></button>
                                                 </div>
                                             </td>
                                         </>

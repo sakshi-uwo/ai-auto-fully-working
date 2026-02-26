@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_BASE_URL } from '../../config/api';
+import api from '../../services/api';
 import socketService from '../../services/socket';
 import { authService } from '../../services/api';
 import {
@@ -89,9 +88,9 @@ const CivilEngineerDashboard = () => {
             const user = authService.getCurrentUser();
             const userId = user?._id || user?.id;
             const [projectsRes, incidentsRes, requestsRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/projects`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/site-ops/incidents`).catch(() => ({ data: [] })),
-                userId ? axios.get(`${API_BASE_URL}/support/user/${userId}`).catch(() => ({ data: [] })) : { data: [] }
+                api.get('/projects').catch(() => ({ data: [] })),
+                api.get('/site-ops/incidents').catch(() => ({ data: [] })),
+                userId ? api.get(`/support/user/${userId}`).catch(() => ({ data: [] })) : { data: [] }
             ]);
             setProjects(projectsRes.data || []);
             setIncidents(incidentsRes.data || []);
@@ -136,7 +135,7 @@ const CivilEngineerDashboard = () => {
         };
 
         // Throw on error so the modal can catch and display it
-        const res = await axios.post(`${API_BASE_URL}/support`, payload);
+        const res = await api.post('/support', payload);
         setShowRaiseRequestModal(false);
         fetchData(); // Refresh the requests list
         return res;

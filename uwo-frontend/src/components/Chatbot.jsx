@@ -133,14 +133,22 @@ const Chatbot = ({ user }) => {
         }
     };
 
+    const isMobile = window.innerWidth <= 768;
+
     return (
-        <div style={{ position: 'fixed', bottom: '30px', right: '30px', zIndex: 1000, fontFamily: 'Inter, sans-serif' }}>
+        <div style={{
+            position: 'fixed',
+            bottom: isMobile ? '20px' : '30px',
+            right: isMobile ? '20px' : '30px',
+            zIndex: 1000,
+            fontFamily: 'Inter, sans-serif'
+        }}>
             {/* Chat Bubble */}
             {!isOpen && (
                 <div
                     onClick={() => setIsOpen(true)}
                     style={{
-                        width: '64px', height: '64px', borderRadius: '50%',
+                        width: isMobile ? '56px' : '64px', height: isMobile ? '56px' : '64px', borderRadius: '50%',
                         background: 'linear-gradient(135deg, var(--pivot-blue), #003087)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         color: 'white', cursor: 'pointer', boxShadow: '0 8px 24px rgba(0, 71, 171, 0.3)',
@@ -149,14 +157,16 @@ const Chatbot = ({ user }) => {
                     onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
                     onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
                 >
-                    <ChatCircleDots size={32} weight="bold" />
+                    <ChatCircleDots size={isMobile ? 28 : 32} weight="bold" />
                 </div>
             )}
 
             {/* Chat Window */}
             {isOpen && (
                 <div style={{
-                    width: '380px', height: '550px',
+                    width: isMobile ? 'calc(100vw - 40px)' : '380px',
+                    height: isMobile ? '500px' : '550px',
+                    maxHeight: '80vh',
                     background: 'rgba(255, 255, 255, 0.95)',
                     backdropFilter: 'blur(10px)',
                     borderRadius: '24px',

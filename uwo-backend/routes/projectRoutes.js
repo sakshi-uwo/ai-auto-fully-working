@@ -1,5 +1,7 @@
 import express from 'express';
 import Project from '../models/Project.js';
+import { protect } from '../middleware/authMiddleware.js';
+import NotificationService from '../services/NotificationService.js';
 
 const router = express.Router();
 
@@ -30,16 +32,19 @@ router.get('/:id', async (req, res) => {
 
 // @route   POST /api/projects
 // @desc    Create a new project and emit socket event
-router.post('/', async (req, res) => {
+router.post('/', protect, async (req, res) => {
     try {
-        const { title, description, assignedTo, status, totalUnits, soldUnits, budget, spent, progress } = req.body;
+        const { name, location, startDate, endDate, description, assignedTo, status, totalUnits, soldUnits, budget, spent, progress } = req.body;
 
-        if (!title) {
-            return res.status(400).json({ message: 'Please provide project title' });
+        if (!name) {
+            return res.status(400).json({ message: 'Please provide project name' });
         }
 
         const newProject = new Project({
-            title,
+            name,
+            location,
+            startDate,
+            endDate,
             description,
             assignedTo,
             status: status || 'In Progress',
@@ -52,11 +57,24 @@ router.post('/', async (req, res) => {
 
         const savedProject = await newProject.save();
 
-        // Emit socket event
+        // Trigger Builder Notification
+        if (req.user && req.user.role?.toLowerCase() === 'builder') {
+            await NotificationService.createBuilderNotification({
+                recipientId: req.user._id,
+                type: 'PROJECT_CREATED',
+                title: 'Project Created',
+                message: `Project "${name}" has been successfully initialized.`,
+                severity: 'medium',
+                projectId: savedProject._id,
+                showPopup: true
+            });
+        }
+
+        // Emit socket event for dashboard updates
         const io = req.app.get('io');
         if (io) {
-            io.emit('newProject', savedProject);
-            console.log('📢 Real-time event emitted: newProject', savedProject._id);
+            io.emit('project-added', savedProject);
+            console.log('📢 Real-time event emitted: project-added', savedProject._id);
         }
 
         res.status(201).json(savedProject);
@@ -68,8 +86,11 @@ router.post('/', async (req, res) => {
 
 // @route   PATCH /api/projects/:id
 // @desc    Update a project and emit socket event
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', protect, async (req, res) => {
     try {
+        const { budget, spent } = req.body;
+        const oldProject = await Project.findById(req.params.id);
+
         const updated = await Project.findByIdAndUpdate(
             req.params.id,
             { $set: req.body },
@@ -77,6 +98,21 @@ router.patch('/:id', async (req, res) => {
         ).populate('assignedTo', 'name email role');
 
         if (!updated) return res.status(404).json({ message: 'Project not found' });
+
+        // Trigger Budget Update Notification
+        if (req.user && req.user.role?.toLowerCase() === 'builder') {
+            if (budget !== undefined && budget !== oldProject.budget) {
+                await NotificationService.createBuilderNotification({
+                    recipientId: req.user._id,
+                    type: 'BUDGET_UPDATE',
+                    title: 'Budget Updated',
+                    message: `Financial figures for project "${updated.name}" have been updated to ${budget}.`,
+                    severity: 'high',
+                    projectId: updated._id,
+                    showPopup: true
+                });
+            }
+        }
 
         const io = req.app.get('io');
         if (io) {

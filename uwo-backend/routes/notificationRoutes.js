@@ -18,9 +18,14 @@ router.get('/', async (req, res) => {
 
 router.patch('/:id/read', async (req, res) => {
     try {
-        const notification = await Notification.findByIdAndUpdate(req.params.id, { status: 'read' }, { new: true });
+        const notification = await Notification.findByIdAndUpdate(
+            req.params.id,
+            { status: 'read', isRead: true },
+            { new: true }
+        );
         res.json(notification);
     } catch (err) {
+        console.error('❌ Error marking notification as read:', err.message);
         res.status(500).send('Server Error');
     }
 });

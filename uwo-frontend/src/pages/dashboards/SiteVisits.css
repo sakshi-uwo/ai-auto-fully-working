@@ -267,3 +267,33 @@
 .calendar-day.inactive {
     opacity: 0.2;
 }
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+    .site-visits-container {
+        padding: 1rem;
+    }
+
+    .page-header h1 {
+        font-size: 1.5rem;
+    }
+
+    .summary-row {
+        grid-template-columns: 1fr;
+    }
+
+    .main-content-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .visits-list-card {
+        min-height: auto;
+    }
+
+    .visits-table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+    }
+}

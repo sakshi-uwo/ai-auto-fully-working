@@ -1,7 +1,7 @@
 import React from 'react';
-import { CurrencyDollar, Flag, Warning, Info, Gear } from '@phosphor-icons/react';
+import { CurrencyDollar, Flag, Warning, Info, Gear, X } from '@phosphor-icons/react';
 
-const NotificationPanel = ({ notifications, onMarkRead, onSettingsClick }) => {
+const NotificationPanel = ({ notifications, onMarkRead, onSettingsClick, onClose }) => {
 
     const getIcon = (type, title) => {
         // Simple heuristic to match icons based on content or type
@@ -20,9 +20,12 @@ const NotificationPanel = ({ notifications, onMarkRead, onSettingsClick }) => {
         return { icon: <Info size={20} weight="fill" />, color: '#3B82F6', bg: '#EFF6FF' }; // Blue
     };
 
+    const isMobile = window.innerWidth <= 768;
+
     return (
         <div style={{
-            width: '400px',
+            width: isMobile ? 'calc(100vw - 32px)' : '400px',
+            maxWidth: '430px',
             background: '#ffffff',
             borderRadius: '16px',
             boxShadow: '0 10px 40px rgba(0,0,0,0.15)',
@@ -41,12 +44,35 @@ const NotificationPanel = ({ notifications, onMarkRead, onSettingsClick }) => {
                 alignItems: 'center'
             }}>
                 <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#111827' }}>Notifications</h3>
-                <span
-                    onClick={onMarkRead}
-                    style={{ fontSize: '0.8rem', color: '#0047AB', fontWeight: 600, cursor: 'pointer' }}
-                >
-                    Mark all read
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <span
+                        onClick={onMarkRead}
+                        style={{ fontSize: '0.8rem', color: '#0047AB', fontWeight: 600, cursor: 'pointer' }}
+                    >
+                        Mark all read
+                    </span>
+                    <button
+                        onClick={onClose}
+                        title="Close"
+                        style={{
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            color: '#9CA3AF',
+                            padding: '4px',
+                            borderRadius: '6px',
+                            transition: 'all 0.2s ease',
+                            lineHeight: 0
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.background = '#F3F4F6'; e.currentTarget.style.color = '#374151'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.color = '#9CA3AF'; }}
+                    >
+                        <X size={18} weight="bold" />
+                    </button>
+                </div>
             </div>
 
             {/* List */}

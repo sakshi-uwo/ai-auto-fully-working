@@ -7,8 +7,7 @@ import {
     Robot, HardDrive, MagnifyingGlass, HardHat,
     TreasureChest, ShieldCheck, ChatCircleText, TrendUp
 } from '@phosphor-icons/react';
-import axios from 'axios';
-import { API_BASE_URL } from '../../config/api';
+import api from '../../services/api';
 import socketService from '../../services/socket';
 import CreateProjectModal from '../../components/CreateProjectModal';
 import AIPlanningModal from '../../components/AIPlanningModal';
@@ -27,6 +26,17 @@ const BuilderDashboard = () => {
     const [subContractors, setSubContractors] = useState([]);
     const [financialSummary, setFinancialSummary] = useState({ totalBudget: 0, totalSpent: 0 });
     const [loading, setLoading] = useState(true);
+    const [expenses, setExpenses] = useState([]);
+    const [documents, setDocuments] = useState([]);
+    const [docSearch, setDocSearch] = useState('');
+    const [attStats, setAttStats] = useState({ totalWorkers: 0, present: 0 });
+
+    // helper to parse budget strings like "$1,200,000" to a number
+    const parseMoney = (val) => {
+        if (!val) return 0;
+        if (typeof val === 'number') return val;
+        return parseFloat(String(val).replace(/[^0-9.]/g, '')) || 0;
+    };
 
     const inventoryAlerts = [
         { id: 1, item: 'Cement Bags', status: 'Low Stock', project: 'Skyline Towers' },
@@ -42,8 +52,6 @@ const BuilderDashboard = () => {
         { id: 1, site: 'Downtown A', status: 'Compliant', date: '2026-02-18' },
         { id: 2, site: 'West Wing', status: 'Action Required', date: '2026-02-17' },
     ];
-
-    const [attStats, setAttStats] = useState({ totalWorkers: 0, present: 0 });
 
     useEffect(() => {
         fetchDashboardData();
@@ -62,24 +70,58 @@ const BuilderDashboard = () => {
 
     const fetchDashboardData = async () => {
         try {
-            const [projectsRes, subsRes, attStatsRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/projects`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/users?role=subcontractor`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/attendance/stats`).catch(() => ({ data: { totalWorkers: 0, present: 0 } }))
+            const [projectsRes, subsRes, attStatsRes, expensesRes, docsRes] = await Promise.all([
+                api.get('/projects').catch(() => ({ data: [] })),
+                api.get('/users?role=subcontractor').catch(() => ({ data: [] })),
+                api.get('/attendance/stats').catch(() => ({ data: { totalWorkers: 0, present: 0 } })),
+                api.get('/expenses').catch(() => ({ data: [] })),
+                api.get('/documents').catch(() => ({ data: [] }))
             ]);
 
-            setProjects(projectsRes.data || []);
+            const projData = projectsRes.data || [];
+            setProjects(projData);
             setSubContractors(subsRes.data || []);
             setAttStats(attStatsRes.data);
+            setExpenses(expensesRes.data || []);
+            setDocuments(docsRes.data || []);
 
-            const totalBudget = (projectsRes.data || []).reduce((acc, curr) => acc + (curr.budget || 0), 0);
-            const totalSpent = (projectsRes.data || []).reduce((acc, curr) => acc + (curr.spent || 0), 0);
+            const totalBudget = projData.reduce((acc, curr) => acc + parseMoney(curr.budget), 0);
+            const totalSpent = projData.reduce((acc, curr) => acc + parseMoney(curr.spent), 0);
             setFinancialSummary({ totalBudget, totalSpent });
 
         } catch (error) {
             console.error('Error fetching dashboard data:', error);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const formatBudget = (val) => {
+        if (isNaN(val) || val === null || val === undefined) return "$0";
+        if (val >= 1000000) return `$${(val / 1000000).toFixed(1)}M`;
+        if (val >= 1000) return `$${(val / 1000).toFixed(1)}k`;
+        return `$${val}`;
+    };
+
+    const handleExpenseAction = async (id, status) => {
+        try {
+            await api.patch(`/expenses/${id}`, { status });
+            setExpenses(prev => prev.map(e => e._id === id ? { ...e, status } : e));
+        } catch (err) {
+            console.error('Failed to update expense status:', err);
+        }
+    };
+
+    const handleAIAction = async (type) => {
+        try {
+            const endpoint = type === 'analyze' ? 'analyze-planning' : 'generate-schedule';
+            await api.post(`/ai/${endpoint}`, {
+                projectId: selectedProject?._id || projects[0]?._id
+            });
+            if (type === 'analyze') setShowAIPlanningModal(true);
+            else setShowScheduleGenerationModal(true);
+        } catch (err) {
+            console.error(`AI ${type} failed:`, err);
         }
     };
 
@@ -97,18 +139,19 @@ const BuilderDashboard = () => {
 
             if (selectedProject) {
                 // Update existing project
-                const response = await axios.patch(`${API_BASE_URL}/projects/${selectedProject._id}`, payload);
+                const response = await api.patch(`/projects/${selectedProject._id}`, payload);
                 setProjects(prev => prev.map(p => p._id === selectedProject._id ? response.data : p));
                 console.log('✅ Project updated successfully');
             } else {
                 // Create new project
-                const response = await axios.post(`${API_BASE_URL}/projects`, payload);
-                setProjects([response.data, ...projects]);
+                const response = await api.post('/projects', payload);
+                setProjects(prev => [response.data, ...prev]);
                 console.log('✅ Project created successfully');
             }
 
             setShowCreateProjectModal(false);
             setSelectedProject(null);
+            fetchDashboardData(); // Refresh stats
         } catch (error) {
             console.error('Error saving project:', error);
             const errorMsg = error.response?.data?.message || error.message || 'Unknown error';
@@ -116,52 +159,26 @@ const BuilderDashboard = () => {
         }
     };
 
-    const FeatureCard = ({ title, icon, children, action, actionIcon }) => (
-        <div className="dashboard-card" style={{
-            background: 'white',
-            padding: '1.5rem',
-            borderRadius: '20px',
-            border: '1px solid #f0f0f0',
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
-        }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '10px', color: '#1e293b', margin: 0 }}>
-                    {icon} {title}
-                </h3>
-                {action && (
-                    <button style={{
-                        background: 'transparent', border: 'none', color: 'var(--pivot-blue)',
-                        fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '5px'
-                    }}>
-                        {action} {actionIcon && <ArrowRight size={14} weight="bold" />}
-                    </button>
-                )}
-            </div>
-            <div style={{ flex: 1 }}>{children}</div>
-        </div>
-    );
+    const isMobile = window.innerWidth <= 768;
 
     return (
-        <div style={{ padding: '2rem', maxWidth: '1600px', margin: '0 auto', fontFamily: 'Inter, sans-serif', background: '#f8fafc', minHeight: '100vh' }}>
+        <div style={{ padding: isMobile ? '0.75rem' : '1.5rem', maxWidth: '1600px', margin: '0 auto', fontFamily: 'Inter, sans-serif', background: '#f8fafc', minHeight: '100vh', paddingBottom: '4rem' }}>
             {/* Header */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+            <div style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', flexDirection: isMobile ? 'column' : 'row', gap: '1rem' }}>
                 <div>
-                    <h2 style={{ fontSize: '2.4rem', fontWeight: 900, color: '#003380', margin: 0 }}>Project Portfolio</h2>
-                    <p style={{ color: '#64748b', fontWeight: 600, fontSize: '1rem', marginTop: '4px' }}>Manage your construction projects and resources</p>
+                    <h1 style={{ fontSize: isMobile ? '1.5rem' : '2rem', fontWeight: 900, color: '#003380', margin: 0, letterSpacing: '-1px' }}>Project Portfolio</h1>
+                    <p style={{ color: '#64748b', fontWeight: 600, fontSize: '0.85rem', marginTop: '4px' }} className="mobile-hide">Manage construction projects</p>
                 </div>
-                <div style={{ display: 'flex', gap: '1rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', width: isMobile ? '100%' : 'auto' }}>
                     <button
                         onClick={() => setShowUploadDocsModal(true)}
                         style={{
-                            display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px',
-                            background: 'white', color: '#003380', border: '1px solid #003380',
-                            borderRadius: '12px', fontWeight: 700, cursor: 'pointer'
+                            flex: isMobile ? 1 : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px 16px',
+                            background: 'white', color: '#003380', border: '1.5px solid #003380',
+                            borderRadius: '12px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem'
                         }}
                     >
-                        <FileArrowUp size={20} weight="bold" /> Upload Docs
+                        <FileArrowUp size={18} weight="bold" /> Docs
                     </button>
                     <button
                         onClick={() => {
@@ -169,146 +186,172 @@ const BuilderDashboard = () => {
                             setShowCreateProjectModal(true);
                         }}
                         style={{
-                            display: 'flex', alignItems: 'center', gap: '8px', padding: '12px 24px',
+                            flex: isMobile ? 1 : 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '10px 16px',
                             background: '#0047AB', color: 'white', border: 'none',
-                            borderRadius: '12px', fontWeight: 700, cursor: 'pointer',
-                            boxShadow: '0 4px 15px rgba(0, 71, 171, 0.2)'
+                            borderRadius: '12px', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem'
                         }}
                     >
-                        <Plus size={20} weight="bold" /> Start New Project
+                        <Plus size={18} weight="bold" /> New Project
                     </button>
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '2.5fr 1fr', gap: '2rem' }}>
+            <div className="dashboard-grid">
                 {/* Left Column */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
 
                     {/* Quick Stats Grid */}
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
-                        <div style={{
-                            background: '#0047AB', padding: '2rem', borderRadius: '24px',
-                            color: 'white', boxShadow: '0 10px 25px rgba(0, 71, 171, 0.2)'
+                    <div className="stats-grid">
+                        <div className="stat-card blue" style={{
+                            background: 'linear-gradient(135deg, #0047AB 0%, #003380 100%)',
+                            padding: '1.5rem', borderRadius: '24px',
+                            color: 'white', boxShadow: '0 15px 35px rgba(0, 71, 171, 0.2)',
+                            position: 'relative', overflow: 'hidden'
                         }}>
-                            <TrendUp size={32} weight="bold" style={{ marginBottom: '1rem' }} />
-                            <div style={{ fontSize: '0.9rem', opacity: 0.8, fontWeight: 600 }}>Portfolio Progress</div>
-                            <div style={{ display: 'flex', alignItems: 'baseline', gap: '5px' }}>
-                                <span style={{ fontSize: '2rem', fontWeight: 900 }}>
-                                    {projects.length > 0 ? (projects.reduce((a, b) => a + (b.progress || 0), 0) / projects.length).toFixed(1) : 0}%
-                                </span>
-                                <span style={{ fontSize: '1.2rem', fontWeight: 700 }}>Avg</span>
+                            <div style={{ position: 'relative', zIndex: 1 }}>
+                                <TrendUp size={32} weight="bold" style={{ marginBottom: '1.2rem', opacity: 0.9 }} />
+                                <div style={{ fontSize: '1rem', opacity: 0.8, fontWeight: 600, marginBottom: '0.4rem' }}>Portfolio Progress</div>
+                                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                                    <span style={{ fontSize: '2rem', fontWeight: 900 }}>
+                                        {projects.length > 0 ? (projects.reduce((a, b) => a + (b.progress || 0), 0) / projects.length).toFixed(1) : "0.0"}%
+                                    </span>
+                                </div>
+                            </div>
+                            <ChartLineUp size={120} weight="thin" style={{ position: 'absolute', bottom: '-20px', right: '-20px', opacity: 0.1 }} />
+                        </div>
+
+                        <div className="stat-card" style={{
+                            background: 'white', padding: '1.5rem', borderRadius: '24px',
+                            border: '1px solid #f1f5f9', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)'
+                        }}>
+                            <CurrencyDollar size={28} weight="bold" color="#0047AB" style={{ marginBottom: '0.8rem' }} />
+                            <div style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600, marginBottom: '0.2rem' }}>Total Budget</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>
+                                {formatBudget(financialSummary.totalBudget)}
                             </div>
                         </div>
-                        <div style={{
-                            background: 'white', padding: '2rem', borderRadius: '24px',
-                            border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+
+                        <div className="stat-card" style={{
+                            background: 'white', padding: '1.5rem', borderRadius: '24px',
+                            border: '1px solid #f1f5f9', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)'
                         }}>
-                            <CurrencyDollar size={32} weight="bold" color="#0047AB" style={{ marginBottom: '1rem' }} />
-                            <div style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>Total Budget Allocated</div>
-                            <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a' }}>
-                                ${(financialSummary.totalBudget / 1000).toFixed(1)}k
-                            </div>
-                        </div>
-                        <div style={{
-                            background: 'white', padding: '2rem', borderRadius: '24px',
-                            border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
-                        }}>
-                            <Users size={32} weight="bold" color="#6366f1" style={{ marginBottom: '1rem' }} />
-                            <div style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600 }}>Active Resource Count</div>
-                            <div style={{ fontSize: '2.2rem', fontWeight: 900, color: '#0f172a' }}>{attStats.present} Pax</div>
+                            <Users size={28} weight="bold" color="#6366f1" style={{ marginBottom: '0.8rem' }} />
+                            <div style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600, marginBottom: '0.2rem' }}>Active Resources</div>
+                            <div style={{ fontSize: '2rem', fontWeight: 900, color: '#0f172a' }}>{attStats.present}</div>
                         </div>
                     </div>
 
                     {/* Active Construction Projects */}
                     <div>
-                        <h3 style={{ fontSize: '1.4rem', fontWeight: 800, color: '#1e293b', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <Buildings size={24} weight="fill" color="#0047AB" /> Active Construction Projects
+                        <h3 style={{ fontSize: '1.6rem', fontWeight: 900, color: '#0f172a', marginBottom: '2rem', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <Buildings size={28} weight="fill" color="#0047AB" /> Active Construction Projects
                         </h3>
 
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
                             {projects.length > 0 ? projects.map((project, idx) => (
                                 <div key={project._id || idx} style={{
-                                    background: 'white', padding: '2rem', borderRadius: '24px',
+                                    background: 'white', padding: isMobile ? '1.25rem' : '2rem', borderRadius: '24px',
                                     border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
                                 }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem' }}>
                                         <div style={{ flex: 1 }}>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>{project.name}</h4>
+                                                <h4 style={{ fontSize: isMobile ? '1.1rem' : '1.25rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>{project.name}</h4>
                                                 <button
                                                     onClick={() => {
                                                         setSelectedProject(project);
                                                         setShowCreateProjectModal(true); // Reusing CreateProjectModal for editing
                                                     }}
                                                     style={{ background: '#f1f5f9', border: 'none', borderRadius: '8px', padding: '6px', cursor: 'pointer', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}
-                                                    onMouseOver={(e) => e.currentTarget.style.background = '#e2e8f0'}
-                                                    onMouseOut={(e) => e.currentTarget.style.background = '#f1f5f9'}
                                                 >
                                                     <PencilSimple size={16} weight="bold" />
                                                 </button>
                                             </div>
-                                            <p style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{project.location || 'Location not specified'}</p>
+                                            <p style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{project.location || 'Location'}</p>
                                         </div>
                                         <div style={{ textAlign: 'right' }}>
                                             <div style={{ fontSize: '1rem', fontWeight: 900, color: '#0047AB' }}>{project.progress || 0}%</div>
                                             <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700 }}>Progress</div>
                                         </div>
                                     </div>
-
-                                    <div style={{ marginBottom: '1.5rem' }}>
-                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
-                                            <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#475569', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                                <Calendar size={18} /> Project Timeline
-                                            </div>
-                                            <button
-                                                onClick={() => {
-                                                    setSelectedProject(project);
-                                                    setShowMilestoneModal(true);
-                                                }}
-                                                style={{ background: 'none', border: 'none', color: '#0047AB', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer' }}
-                                            >
-                                                Manage Milestones
-                                            </button>
+                                    {/* Progress Bar */}
+                                    <div style={{ marginBottom: '2rem' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                                            <span style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 700 }}>Overall Construction Progress</span>
+                                            <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0047AB' }}>{project.progress || 0}%</span>
                                         </div>
-                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem' }}>
-                                            {(project.timeline || [
-                                                { label: 'Planning', date: 'TBD', color: '#f1f5f9', textColor: '#64748b' },
-                                                { label: 'Foundation', date: 'TBD', color: '#f1f5f9', textColor: '#64748b' },
-                                                { label: 'Structure', date: 'TBD', color: '#f1f5f9', textColor: '#64748b' }
-                                            ]).slice(0, 3).map((item, midx) => (
-                                                <div key={midx} style={{
-                                                    padding: '12px', background: item.color || '#f1f5f9', borderRadius: '12px',
-                                                    border: item.active ? '1px solid #0047AB' : 'none'
-                                                }}>
-                                                    <div style={{ fontSize: '0.85rem', fontWeight: 800, color: item.textColor || '#64748b' }}>{item.label}</div>
-                                                    <div style={{ fontSize: '0.75rem', fontWeight: 600, color: item.textColor || '#64748b', opacity: 0.8 }}>{item.date}</div>
-                                                </div>
-                                            ))}
+                                        <div style={{ height: '10px', background: '#f1f5f9', borderRadius: '9999px', overflow: 'hidden' }}>
+                                            <div style={{
+                                                height: '100%',
+                                                width: `${project.progress || 0}%`,
+                                                background: 'linear-gradient(90deg, #0047AB 0%, #3b82f6 100%)',
+                                                borderRadius: '9999px',
+                                                transition: 'width 1s cubic-bezier(0.4, 0, 0.2, 1)'
+                                            }} />
                                         </div>
                                     </div>
 
-                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-                                        <div style={{ padding: '1.5rem', background: '#f8fafc', borderRadius: '16px' }}>
-                                            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, marginBottom: '8px' }}>Financial Snapshot</div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                                        <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#1e293b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <Calendar size={20} weight="bold" color="#0047AB" /> Project Timeline
+                                        </div>
+                                        <button
+                                            onClick={() => {
+                                                setSelectedProject(project);
+                                                setShowMilestoneModal(true);
+                                            }}
+                                            style={{ background: 'none', border: 'none', color: '#0047AB', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer', textDecoration: 'underline' }}
+                                        >
+                                            Manage Milestones
+                                        </button>
+                                    </div>
+                                    <div className="milestone-grid">
+                                        {(project.timeline || [
+                                            { label: 'Planning', date: 'Oct 2025', color: '#eef2ff', textColor: '#4338ca', active: true },
+                                            { label: 'Foundation', date: 'Dec 2025', color: '#f8fafc', textColor: '#64748b' },
+                                            { label: 'Structure', date: 'Mar 2026', color: '#f8fafc', textColor: '#64748b' }
+                                        ]).slice(0, 3).map((item, midx) => (
+                                            <div key={midx} style={{
+                                                padding: '16px', background: item.color || '#f8fafc', borderRadius: '18px',
+                                                border: item.active ? '1.5px solid #4338ca' : '1px solid #f1f5f9',
+                                                transition: 'all 0.2s'
+                                            }}>
+                                                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: item.textColor || '#64748b', marginBottom: '4px' }}>{item.label}</div>
+                                                <div style={{ fontSize: '0.8rem', fontWeight: 600, color: item.textColor || '#64748b', opacity: 0.7 }}>{item.date}</div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    <div className="mini-grid">
+                                        <div style={{ padding: isMobile ? '1.25rem' : '1.8rem', background: '#f8fafc', borderRadius: '20px', border: '1px solid #f1f5f9' }}>
+                                            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Financial Snapshot</div>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                 <div>
-                                                    <div style={{ fontSize: '1.25rem', fontWeight: 900, color: '#0f172a' }}>{project.spent || '$0'}</div>
-                                                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>Spent of {project.budget || '$0'}</div>
+                                                    <div style={{ fontSize: isMobile ? '1.3rem' : '1.6rem', fontWeight: 900, color: '#0f172a' }}>{project.spent || '$0'}</div>
+                                                    <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>Spent of <span style={{ color: '#0f172a' }}>{project.budget || '$0'}</span></div>
                                                 </div>
-                                                <CurrencyDollar size={24} color="#0047AB" />
+                                                {!isMobile && (
+                                                    <div style={{ padding: '12px', background: 'white', borderRadius: '14px', color: '#0047AB', boxShadow: '0 4px 10px rgba(0,0,0,0.03)' }}>
+                                                        <CurrencyDollar size={28} weight="bold" />
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
-                                        <div style={{ padding: '1.5rem', background: '#f8fafc', borderRadius: '16px' }}>
-                                            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, marginBottom: '8px' }}>Assignment</div>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                        <div style={{ padding: isMobile ? '1.25rem' : '1.8rem', background: '#f8fafc', borderRadius: '20px', border: '1px solid #f1f5f9' }}>
+                                            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 700, marginBottom: '10px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Lead Assignment</div>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                                                 <div style={{
-                                                    width: '32px', height: '32px', borderRadius: '50%', background: '#0047AB',
+                                                    width: isMobile ? '36px' : '44px', height: isMobile ? '36px' : '44px', borderRadius: '14px', background: '#0047AB',
                                                     display: 'flex', alignItems: 'center', justifyContent: 'center',
-                                                    color: 'white', fontSize: '0.75rem', fontWeight: 800
+                                                    color: 'white', fontSize: isMobile ? '0.8rem' : '1rem', fontWeight: 900,
+                                                    boxShadow: '0 4px 12px rgba(0, 71, 171, 0.2)'
                                                 }}>
                                                     {project.assignedTo?.name?.charAt(0) || 'U'}
                                                 </div>
-                                                <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0f172a' }}>{project.assignedTo?.name || 'Unassigned'}</span>
+                                                <div>
+                                                    <div style={{ fontSize: isMobile ? '0.9rem' : '1rem', fontWeight: 800, color: '#0f172a' }}>{project.assignedTo?.name || 'Unassigned'}</div>
+                                                    <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>Project Supervisor</div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -327,125 +370,176 @@ const BuilderDashboard = () => {
 
                     {/* AI Project Advisor */}
                     <div style={{
-                        background: '#001a4d', padding: '2rem', borderRadius: '24px',
-                        color: 'white', position: 'relative', overflow: 'hidden'
+                        background: '#001a4d', padding: '2.5rem 2rem', borderRadius: '30px',
+                        color: 'white', position: 'relative', overflow: 'hidden',
+                        boxShadow: '0 10px 30px rgba(0, 26, 77, 0.2)'
                     }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '1rem' }}>
-                            <Sparkle size={24} weight="fill" color="#ffd700" />
-                            <h4 style={{ fontSize: '1.1rem', fontWeight: 900, margin: 0 }}>AI Project Advisor</h4>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '1.2rem' }}>
+                            <Sparkle size={28} weight="fill" color="#ffd700" />
+                            <h4 style={{ fontSize: '1.2rem', fontWeight: 900, margin: 0 }}>AI Project Advisor</h4>
                         </div>
-                        <p style={{ fontSize: '0.9rem', lineHeight: '1.6', opacity: 0.9, fontWeight: 500, marginBottom: '1.5rem' }}>
+                        <p style={{ fontSize: '0.95rem', lineHeight: '1.7', opacity: 0.9, fontWeight: 500, marginBottom: '2rem', position: 'relative', zIndex: 1 }}>
                             "Based on the steel shortage in North Suburbs, I recommend pre-stocking rebar for **Green Valley residency** within the next 48 hours to avoid a 12% cost hike."
                         </p>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', position: 'relative', zIndex: 1 }}>
                             <button
-                                onClick={() => setShowAIPlanningModal(true)}
+                                onClick={() => handleAIAction('analyze')}
                                 style={{
-                                    width: '100%', padding: '12px', borderRadius: '12px',
+                                    width: '100%', padding: '14px', borderRadius: '14px',
                                     background: 'white', color: '#001a4d', border: 'none',
-                                    fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer'
+                                    fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer',
+                                    transition: 'all 0.2s'
                                 }}>Analyze Planning</button>
                             <button
-                                onClick={() => setShowScheduleGenerationModal(true)}
+                                onClick={() => handleAIAction('generate')}
                                 style={{
-                                    width: '100%', padding: '12px', borderRadius: '12px',
-                                    background: 'transparent', color: 'white', border: '1px solid rgba(255,255,255,0.3)',
-                                    fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer'
+                                    width: '100%', padding: '14px', borderRadius: '14px',
+                                    background: 'transparent', color: 'white', border: '1.5px solid rgba(255,255,255,0.3)',
+                                    fontWeight: 800, fontSize: '0.9rem', cursor: 'pointer',
+                                    transition: 'all 0.2s'
                                 }}>Generate Schedule</button>
                         </div>
-                        <Robot size={100} weight="light" style={{ position: 'absolute', bottom: '-20px', right: '-20px', opacity: 0.1 }} />
+                        <Robot size={120} weight="light" style={{ position: 'absolute', bottom: '-30px', right: '-30px', opacity: 0.08 }} />
                     </div>
 
                     {/* Expense Approvals */}
                     <div style={{
-                        background: 'white', padding: '1.8rem', borderRadius: '24px',
-                        border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                        background: 'white', padding: '2rem', borderRadius: '30px',
+                        border: '1px solid #f1f5f9', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)'
                     }}>
-                        <h4 style={{ fontSize: '1rem', fontWeight: 900, color: '#0f172a', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <Checks size={20} color="#16a34a" weight="bold" /> Expense Approvals
-                        </h4>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            {[
-                                { item: 'Steel Reinforcement', amount: '45,000', project: 'Skyline Towers', time: 'Today' },
-                                { item: 'Labor Overtime (W12)', amount: '12,400', project: 'Green Valley', time: 'Yesterday' }
-                            ].map((expense, idx) => (
-                                <div key={idx} style={{ padding: '1.2rem', border: '1px solid #f1f5f9', borderRadius: '16px' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                        <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>{expense.item}</div>
-                                        <div style={{ fontSize: '0.9rem', fontWeight: 900, color: '#0047AB' }}>${expense.amount}</div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.8rem' }}>
+                            <h4 style={{ fontSize: '1.1rem', fontWeight: 900, color: '#0f172a', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                <CheckCircle size={24} color="#16a34a" weight="bold" /> Expense Approvals
+                            </h4>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
+                            {expenses.filter(e => e.status === 'Pending' || !e.status).length > 0 ? (
+                                expenses.filter(e => e.status === 'Pending' || !e.status).slice(0, 5).map((expense) => (
+                                    <div key={expense._id} style={{ padding: '1.4rem', background: '#f8fafc', border: '1px solid #f1f5f9', borderRadius: '20px' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
+                                            <div style={{ fontSize: '1rem', fontWeight: 800, color: '#0f172a' }}>{expense.category}</div>
+                                            <div style={{ fontSize: '1rem', fontWeight: 900, color: '#0047AB' }}>{expense.amount}</div>
+                                        </div>
+                                        <p style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 600, marginBottom: '1.2rem' }}>
+                                            {expense.projectId?.name || 'General Project'} • Today
+                                        </p>
+                                        <div style={{ display: 'flex', gap: '10px' }}>
+                                            <button
+                                                onClick={() => handleExpenseAction(expense._id, 'Approved')}
+                                                style={{ flex: 1.5, padding: '10px', background: '#16a34a', color: 'white', border: 'none', borderRadius: '10px', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+                                            >Approve</button>
+                                            <button
+                                                onClick={() => handleExpenseAction(expense._id, 'Declined')}
+                                                style={{ flex: 1, padding: '10px', background: 'white', color: '#64748b', border: '1px solid #e2e8f0', borderRadius: '10px', fontWeight: 800, fontSize: '0.85rem', cursor: 'pointer' }}
+                                            >Decline</button>
+                                        </div>
                                     </div>
-                                    <p style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, margin: '0 0 12px 0' }}>{expense.project} • {expense.time}</p>
-                                    <div style={{ display: 'flex', gap: '8px' }}>
-                                        <button style={{ flex: 1, padding: '8px', background: '#16a34a', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer' }}>Approve</button>
-                                        <button style={{ padding: '8px 16px', background: 'white', color: '#64748b', border: '1px solid #e2e8f0', borderRadius: '8px', fontWeight: 700, fontSize: '0.75rem', cursor: 'pointer' }}>Decline</button>
-                                    </div>
+                                ))
+                            ) : (
+                                <div style={{ padding: '3rem 2rem', textAlign: 'center', color: '#94a3b8', background: '#f8fafc', borderRadius: '24px', border: '1.5px dashed #e2e8f0' }}>
+                                    <Checks size={40} style={{ marginBottom: '12px', opacity: 0.4 }} />
+                                    <p style={{ margin: 0, fontWeight: 700, fontSize: '0.95rem', color: '#64748b' }}>No pending approvals</p>
+                                    <p style={{ fontSize: '0.8rem', marginTop: '4px', opacity: 0.8 }}>Everything is up to date!</p>
                                 </div>
-                            ))}
+                            )}
                         </div>
                     </div>
 
                     {/* Project Documents */}
                     <div style={{
-                        background: 'white', padding: '1.8rem', borderRadius: '24px',
-                        border: '1px solid #f1f5f9', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)'
+                        background: 'white', padding: '2rem', borderRadius: '30px',
+                        border: '1px solid #f1f5f9', boxShadow: '0 10px 30px rgba(0, 0, 0, 0.03)'
                     }}>
-                        <h4 style={{ fontSize: '1rem', fontWeight: 900, color: '#0f172a', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            <HardDrive size={20} color="#0047AB" weight="bold" /> Project Documents
+                        <h4 style={{ fontSize: '1.1rem', fontWeight: 900, color: '#0f172a', marginBottom: '1.8rem', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <HardDrive size={24} color="#0047AB" weight="bold" /> Project Documents
                         </h4>
-                        <div style={{ position: 'relative', marginBottom: '1rem' }}>
-                            <MagnifyingGlass size={16} color="#64748b" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                        <div style={{ position: 'relative', marginBottom: '1.5rem' }}>
+                            <MagnifyingGlass size={18} color="#64748b" style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)' }} />
                             <input
                                 type="text"
-                                placeholder="Search files..."
-                                style={{ width: '100%', padding: '10px 10px 10px 36px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}
+                                placeholder="Search project files..."
+                                value={docSearch}
+                                onChange={(e) => setDocSearch(e.target.value)}
+                                style={{
+                                    width: '100%', padding: '14px 14px 14px 48px',
+                                    borderRadius: '14px', border: '1px solid #e2e8f0',
+                                    fontSize: '0.9rem', boxSizing: 'border-box',
+                                    background: '#f8fafc', fontWeight: 500
+                                }}
                             />
                         </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                            {[
-                                { name: 'Blueprint_Final_v2.pdf', meta: 'Technical • Skyline Towers' },
-                                { name: 'Structural_Audit_Report.docx', meta: 'Compliance • Green Valley' }
-                            ].map((doc, idx) => (
-                                <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                    <div style={{ padding: '8px', background: '#eff6ff', borderRadius: '8px', color: '#0047AB' }}>
-                                        <FileText size={20} />
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem', maxHeight: '300px', overflowY: 'auto', paddingRight: '4px' }}>
+                            {documents.length > 0 ? (
+                                documents
+                                    .filter(d => !docSearch || d.title?.toLowerCase().includes(docSearch.toLowerCase()) || d.fileName?.toLowerCase().includes(docSearch.toLowerCase()))
+                                    .slice(0, 10)
+                                    .map((doc) => (
+                                        <div key={doc._id} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '10px', borderRadius: '14px', transition: 'background 0.2s', cursor: 'pointer' }}
+                                            onMouseOver={(e) => e.currentTarget.style.background = '#f8fafc'}
+                                            onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}>
+                                            <div style={{ padding: '12px', background: '#eff6ff', borderRadius: '14px', color: '#0047AB', flexShrink: 0 }}>
+                                                <FileText size={22} weight="bold" />
+                                            </div>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{doc.fileName || doc.title}</div>
+                                                <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{doc.category} • {doc.projectId?.name || 'General'}</div>
+                                            </div>
+                                        </div>
+                                    ))
+                            ) : (
+                                // Placeholder docs if none exist (matching Image 2)
+                                [
+                                    { name: 'Blueprint_Final_v2.pdf', meta: 'Technical • Skyline Towers' },
+                                    { name: 'Structural_Audit_Report.docx', meta: 'Compliance • Green Valley' }
+                                ].map((doc, idx) => (
+                                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '10px', borderRadius: '14px' }}>
+                                        <div style={{ padding: '12px', background: '#eff6ff', borderRadius: '14px', color: '#0047AB', flexShrink: 0 }}>
+                                            <FileText size={22} weight="bold" />
+                                        </div>
+                                        <div>
+                                            <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#0f172a' }}>{doc.name}</div>
+                                            <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, marginTop: '2px' }}>{doc.meta}</div>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <div style={{ fontSize: '0.85rem', fontWeight: 800, color: '#0f172a' }}>{doc.name}</div>
-                                        <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>{doc.meta}</div>
-                                    </div>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
                     </div>
                 </div>
             </div>
 
             {/* Retaining AI Modals */}
-            {showCreateProjectModal && (
-                <CreateProjectModal
-                    project={selectedProject}
-                    onClose={() => {
-                        setShowCreateProjectModal(false);
-                        setSelectedProject(null);
-                    }}
-                    onSave={handleCreateProject}
-                />
-            )}
+            {
+                showCreateProjectModal && (
+                    <CreateProjectModal
+                        project={selectedProject}
+                        onClose={() => {
+                            setShowCreateProjectModal(false);
+                            setSelectedProject(null);
+                        }}
+                        onSave={handleCreateProject}
+                    />
+                )
+            }
             {showAIPlanningModal && <AIPlanningModal onClose={() => setShowAIPlanningModal(false)} />}
             {showScheduleGenerationModal && <ScheduleGenerationModal onClose={() => setShowScheduleGenerationModal(false)} />}
-            {showMilestoneModal && (
-                <MilestoneManagementModal
-                    project={selectedProject}
-                    onClose={() => {
-                        setShowMilestoneModal(false);
-                        setSelectedProject(null);
-                    }}
-                />
-            )}
-            {showUploadDocsModal && (
-                <UploadDocsModal onClose={() => setShowUploadDocsModal(false)} />
-            )}
-        </div>
+            {
+                showMilestoneModal && (
+                    <MilestoneManagementModal
+                        project={selectedProject}
+                        onClose={() => {
+                            setShowMilestoneModal(false);
+                            setSelectedProject(null);
+                        }}
+                    />
+                )
+            }
+            {
+                showUploadDocsModal && (
+                    <UploadDocsModal onClose={() => setShowUploadDocsModal(false)} />
+                )
+            }
+        </div >
     );
 };
 

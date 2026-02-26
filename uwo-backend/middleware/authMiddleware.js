@@ -24,12 +24,14 @@ export const protect = async (req, res, next) => {
 
             next();
         } catch (error) {
+            if (error.name === 'TokenExpiredError') {
+                console.warn('⚠️  Auth: JWT expired');
+                return res.status(401).json({ error: 'Token expired', expired: true });
+            }
             console.error('❌ Auth Middleware Error:', error.message);
             res.status(401).json({ error: 'Not authorized, token failed' });
         }
-    }
-
-    if (!token) {
+    } else {
         res.status(401).json({ error: 'Not authorized, no token' });
     }
 };
@@ -39,7 +41,10 @@ export const protect = async (req, res, next) => {
  */
 export const authorize = (...roles) => {
     return (req, res, next) => {
-        if (!roles.includes(req.user.role)) {
+        // Case-insensitive role check (handles 'Admin', 'admin', 'ADMIN')
+        const userRole = req.user?.role?.toLowerCase();
+        const allowedRoles = roles.map(r => r.toLowerCase());
+        if (!allowedRoles.includes(userRole)) {
             return res.status(403).json({
                 error: `User role ${req.user.role} is not authorized to access this route`
             });

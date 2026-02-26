@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import {
     X, ShieldWarning, Warning, MapPin, Camera, Info,
     CaretDown, CheckCircle, Clock, Users, ShieldCheck,
     FileText, VideoCamera, Paperclip, WarningCircle
 } from '@phosphor-icons/react';
-import { API_BASE_URL } from '../config/api';
+
 
 const ReportIncidentModal = ({ onClose }) => {
     // Form State
@@ -38,7 +38,7 @@ const ReportIncidentModal = ({ onClose }) => {
         if (e) e.preventDefault();
         setLoading(true);
         try {
-            await axios.post(`${API_BASE_URL}/site-ops/incidents`, {
+            await api.post('/site-ops/incidents', {
                 title: `${hazardType} Hazard at ${areaZone || 'Site'}`,
                 description,
                 hazardType,

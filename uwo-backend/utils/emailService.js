@@ -5,7 +5,14 @@ import { Resend } from 'resend';
  */
 class EmailService {
     constructor() {
-        this.resend = new Resend(process.env.RESEND_API_KEY);
+        this.resend = null;
+    }
+
+    _init() {
+        if (!this.resend && process.env.RESEND_API_KEY) {
+            this.resend = new Resend(process.env.RESEND_API_KEY);
+        }
+        return this.resend;
     }
 
     /**
@@ -17,10 +24,16 @@ class EmailService {
      */
     async sendEmail(to, subject, text, html) {
         try {
+            const client = this._init();
+            if (!client) {
+                console.warn('[EMAIL] Resend API key missing. Skipping email dispatch.');
+                return { success: false, error: 'API Key missing' };
+            }
+
             // Note: In free tier, you can only send to your own email unless you verify a domain.
             const fromAddress = process.env.EMAIL || 'onboarding@resend.dev';
 
-            const { data, error } = await this.resend.emails.send({
+            const { data, error } = await client.emails.send({
                 from: `AI_AUTO <${fromAddress.trim()}>`,
                 to: [to],
                 subject,

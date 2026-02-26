@@ -4,7 +4,7 @@ import {
     Linkedin, Twitter, Facebook, Instagram, Youtube, MessageCircle
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import axios from 'axios';
+import api from '../../../services/api';
 import { logo, name, faqs } from '../../../config/constants';
 import { apis } from '../../../config/api';
 import { authService } from '../../../services/api';
@@ -54,7 +54,7 @@ const Footer = () => {
         }
 
         try {
-            await axios.post(apis.lead, {
+            await api.post(apis.lead, {
                 source: platform,
                 name: activeName === visitorName ? `${activeName} (${platform})` : activeName,
                 status: 'Warm',
@@ -87,7 +87,7 @@ const Footer = () => {
         const activeEmail = currentUser?.email || (activeName === visitorName ? "guest-visitor@ai-auto.com" : "support-guest@ai-auto.com");
 
         try {
-            await axios.post(apis.support, {
+            await api.post(apis.support, {
                 email: activeEmail,
                 name: activeName,
                 issueType,

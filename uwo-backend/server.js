@@ -34,6 +34,8 @@ import path from 'path';
 import NotificationService from './services/NotificationService.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
+import bulkEmailRoutes from './routes/bulkEmailRoutes.js';
+import scheduler from './utils/scheduler.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -48,6 +50,7 @@ import settingsRoutes from './routes/settingsRoutes.js';
 import maintenanceMiddleware from './middleware/maintenanceMiddleware.js';
 import SystemSettings from './models/SystemSettings.js';
 import notificationService from './services/NotificationService.js';
+import aiRoutes from './routes/aiRoutes.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -57,13 +60,6 @@ app.use(helmet()); // Security headers
 app.use(cookieParser()); // Parse cookies
 app.use(express.json());
 
-// Rate Limiting
-const limiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 100, // limit each IP to 100 requests per windowMs
-    message: 'Too many requests from this IP, please try again after 15 minutes'
-});
-app.use('/api/', limiter);
 app.use(
     cors({
         origin: process.env.FRONTEND_URL || "http://localhost:5173",
@@ -71,9 +67,17 @@ app.use(
     })
 );
 
+// Rate Limiting
+const limiter = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    max: 1000, // increased for local development
+    message: { message: 'Too many requests from this IP, please try again after 15 minutes' }
+});
+app.use('/api/', limiter);
+
 /* -------------------- MONGODB -------------------- */
 mongoose
-    .connect(process.env.MONGODB_URI)
+    .connect(process.env.MONGODB_ATLAS_URI)
     .then(() => console.log("✅ MongoDB Atlas connected"))
     .catch((err) => {
         console.error("❌ MongoDB connection error:", err);
@@ -142,6 +146,8 @@ app.use("/api/notifications", notificationRoutes);
 app.use("/api/billing", billingRoutes);
 app.use("/api/documents", documentRoutes);
 app.use("/api/chat", chatRoutes);
+app.use("/api/bulk-email", bulkEmailRoutes);
+app.use("/api/ai", aiRoutes);
 
 // Serve uploaded files as static assets
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
@@ -188,6 +194,9 @@ const PORT = process.env.PORT || 5000;
  * This permanently prevents EADDRINUSE errors in development.
  */
 const startServer = () => {
+    // Initialize scheduler
+    scheduler.init();
+
     const tester = net.createServer()
         .once('error', () => {
             // Port is in use — find and kill the process

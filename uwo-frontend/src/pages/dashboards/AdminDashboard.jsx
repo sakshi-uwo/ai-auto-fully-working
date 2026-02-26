@@ -4,7 +4,7 @@ import {
     PencilSimple, Plus, CreditCard, ListBullets, ChartBar,
     CaretRight, BellRinging, Globe, Lock as LockIcon, Download, Warning
 } from '@phosphor-icons/react';
-import axios from 'axios';
+import api from '../../services/api';
 import { API_BASE_URL } from '../../config/api';
 import socketService from '../../services/socket';
 import CreateUserModal from '../../components/CreateUserModal';
@@ -17,6 +17,7 @@ import UserDetailsModal from '../../components/UserDetailsModal';
 import { Eye } from '@phosphor-icons/react';
 
 const AdminDashboard = ({ setCurrentPage }) => {
+    const isMobile = window.innerWidth <= 1024;
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showHistoryModal, setShowHistoryModal] = useState(false);
     const [showBillingModal, setShowBillingModal] = useState(false);
@@ -36,7 +37,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
 
     const fetchSettings = async () => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/settings`);
+            const res = await api.get('/settings');
             setSettings(res.data);
             setRealTimeSyncEnabled(res.data.realTimeSync);
             setPublicRegistration(res.data.publicRegistration);
@@ -48,7 +49,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
 
     const updateSetting = async (key, value) => {
         try {
-            const res = await axios.patch(`${API_BASE_URL}/settings`, { [key]: value });
+            const res = await api.patch('/settings', { [key]: value });
             setSettings(res.data);
             if (key === 'realTimeSync') setRealTimeSyncEnabled(res.data.realTimeSync);
             if (key === 'publicRegistration') setPublicRegistration(res.data.publicRegistration);
@@ -61,7 +62,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
 
     const updateMultipleSettings = async (updates) => {
         try {
-            const res = await axios.patch(`${API_BASE_URL}/settings`, updates);
+            const res = await api.patch('/settings', updates);
             setSettings(res.data);
             setRealTimeSyncEnabled(res.data.realTimeSync);
             setPublicRegistration(res.data.publicRegistration);
@@ -74,7 +75,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
 
     const fetchBilling = async () => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/billing/${userId}`);
+            const res = await api.get(`/billing/${userId}`);
             setBilling(res.data);
         } catch (err) {
             console.error("Dashboard billing fetch error:", err);
@@ -188,10 +189,10 @@ const AdminDashboard = ({ setCurrentPage }) => {
     const fetchDashboardData = async () => {
         try {
             const [usersRes, incidentsRes, attStatsRes, tasksRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/users`),
-                axios.get(`${API_BASE_URL}/site-ops/incidents`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/attendance/stats`).catch(() => ({ data: { totalWorkers: 0, present: 0 } })),
-                axios.get(`${API_BASE_URL}/tasks`).catch(() => ({ data: [] }))
+                api.get('/users'),
+                api.get('/site-ops/incidents').catch(() => ({ data: [] })),
+                api.get('/attendance/stats').catch(() => ({ data: { totalWorkers: 0, present: 0 } })),
+                api.get('/tasks').catch(() => ({ data: [] }))
             ]);
 
             setUsers(usersRes.data);
@@ -210,8 +211,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
                 ...prev,
                 activeSubscriptions: usersRes.data.filter(u => u.status === 'Active').length,
                 pendingApprovals: usersRes.data.filter(u => u.status === 'Pending').length,
-                auditAlerts: criticalCount,
-                systemHealth: '99.9%'
+                auditAlerts: criticalCount
             }));
         } catch (error) {
             console.error('Error fetching dashboard data:', error);
@@ -231,7 +231,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
         }
 
         try {
-            await axios.patch(`${API_BASE_URL}/users/${id}`, { status: newStatus });
+            await api.patch(`/users/${id}`, { status: newStatus });
             setUsers(users.map(u => u._id === id ? { ...u, status: newStatus } : u));
 
             // Refresh stats
@@ -256,11 +256,11 @@ const AdminDashboard = ({ setCurrentPage }) => {
 
             if (editingUserId) {
                 // Update existing user
-                const response = await axios.patch(`${API_BASE_URL}/users/${editingUserId}`, payload);
+                const response = await api.patch(`/users/${editingUserId}`, payload);
                 setUsers(users.map(u => u._id === editingUserId ? response.data : u));
             } else {
                 // Create new user
-                const response = await axios.post(`${API_BASE_URL}/users`, payload);
+                const response = await api.post('/users', payload);
                 setUsers([response.data, ...users]);
             }
 
@@ -287,9 +287,9 @@ const AdminDashboard = ({ setCurrentPage }) => {
     };
 
     return (
-        <div style={{ padding: '2rem', maxWidth: '1200px', margin: '0 auto', paddingBottom: '5rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
-                <h1 style={{ fontSize: '2.4rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Admin Control Center</h1>
+        <div style={{ padding: '1rem', maxWidth: '1200px', margin: '0 auto', paddingBottom: '5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+                <h1 style={{ fontSize: '1.8rem', fontWeight: 800, color: '#0f172a', margin: 0 }}>Admin Control</h1>
                 <div style={{ display: 'flex', gap: '1.2rem' }}>
                     <button
                         onClick={() => setCurrentPage('reports')}
@@ -317,16 +317,15 @@ const AdminDashboard = ({ setCurrentPage }) => {
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.5rem', marginBottom: '3rem' }}>
+            <div className="admin-stats-grid">
                 {[
                     { label: 'Active Subscriptions', value: stats.activeSubscriptions, color: '#0047AB' },
-                    { label: 'System Health', value: stats.systemHealth || '99.9%', color: '#10b981' },
                     { label: 'Pending Approvals', value: stats.pendingApprovals, color: '#f59e0b' },
                     { label: 'Audit Alerts', value: stats.auditAlerts || '0', color: '#ef4444' }
                 ].map((stat, i) => (
-                    <div key={i} className="card" style={{ padding: '1.5rem', minHeight: '120px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                        <div style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: 500, marginBottom: '8px' }}>{stat.label}</div>
-                        <div style={{ fontSize: '2rem', fontWeight: 800, color: stat.color }}>{stat.value}</div>
+                    <div key={i} className="card stat-card" style={{ padding: '1.2rem', minHeight: '100px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                        <div style={{ fontSize: '0.85rem', color: '#64748b', fontWeight: 500, marginBottom: '4px' }}>{stat.label}</div>
+                        <div style={{ fontSize: '1.6rem', fontWeight: 800, color: stat.color }}>{stat.value}</div>
                     </div>
                 ))}
             </div>
@@ -341,7 +340,7 @@ const AdminDashboard = ({ setCurrentPage }) => {
                         {incidents.filter(i => i.severity === 'Critical').length} Critical Issues
                     </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem' }}>
+                <div className="incident-grid">
                     {incidents.filter(i => i.status !== 'Closed').slice(0, 3).map(incident => (
                         <div key={incident._id} style={{ padding: '1rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
@@ -361,83 +360,86 @@ const AdminDashboard = ({ setCurrentPage }) => {
                 <h3 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.2rem', marginBottom: '1.5rem' }}>
                     <ShieldCheck size={24} color="var(--pivot-blue)" /> Users & Permissions
                 </h3>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                    <thead>
-                        <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)', opacity: 0.6 }}>
-                            <th style={{ padding: '1rem' }}>User Profile</th>
-                            <th style={{ padding: '1rem' }}>Role</th>
-                            <th style={{ padding: '1rem' }}>Status</th>
-                            <th style={{ padding: '1rem', textAlign: 'right' }}>Action</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {users.map((u) => (
-                            <tr key={u._id} style={{ borderBottom: '1px solid var(--glass-border)' }}>
-                                <td style={{ padding: '1rem', fontWeight: 600 }}>{u.name}</td>
-                                <td style={{ padding: '1rem' }}>{u.role}</td>
-                                <td style={{ padding: '1rem' }}>
-                                    <span style={{
-                                        padding: '4px 10px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 700,
-                                        background: u.status === 'Active' ? '#e6f4ea' : u.status === 'Pending' ? '#fffbeb' : '#fff0f0',
-                                        color: u.status === 'Active' ? '#1e7e34' : u.status === 'Pending' ? '#b45309' : '#e53e3e'
-                                    }}>{u.status}</span>
-                                </td>
-                                <td style={{ padding: '1rem', textAlign: 'right' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', alignItems: 'center' }}>
-                                        <button
-                                            onClick={() => { setSelectedUser(u); setShowDetailsModal(true); }}
-                                            style={{
-                                                background: '#f1f5f9', border: 'none', padding: '6px 12px', borderRadius: '8px',
-                                                cursor: 'pointer', color: '#0047AB', fontWeight: 700, fontSize: '0.75rem',
-                                                display: 'flex', alignItems: 'center', gap: '5px'
-                                            }}
-                                        >
-                                            <Eye size={16} weight="bold" /> View
-                                        </button>
-
-                                        {u.status === 'Pending' ? (
+                <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '600px' }}>
+                        <thead>
+                            <tr style={{ textAlign: 'left', borderBottom: '1px solid var(--glass-border)', opacity: 0.6 }}>
+                                <th style={{ padding: '1rem' }}>User Profile</th>
+                                <th style={{ padding: '1rem' }}>Role</th>
+                                <th style={{ padding: '1rem' }}>Status</th>
+                                <th style={{ padding: '1rem', textAlign: 'right' }}>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {users.map((u) => (
+                                <tr key={u._id} style={{ borderBottom: '1px solid var(--glass-border)' }}>
+                                    <td style={{ padding: '1rem', fontWeight: 600 }}>{u.name}</td>
+                                    <td style={{ padding: '1rem' }}>{u.role}</td>
+                                    <td style={{ padding: '1rem' }}>
+                                        <span style={{
+                                            padding: '4px 10px', borderRadius: '12px', fontSize: '0.7rem', fontWeight: 700,
+                                            background: u.status === 'Active' ? '#e6f4ea' : u.status === 'Pending' ? '#fffbeb' : '#fff0f0',
+                                            color: u.status === 'Active' ? '#1e7e34' : u.status === 'Pending' ? '#b45309' : '#e53e3e'
+                                        }}>{u.status}</span>
+                                    </td>
+                                    <td style={{ padding: '1rem', textAlign: 'right' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', alignItems: 'center' }}>
                                             <button
-                                                onClick={() => toggleStatus(u._id)}
+                                                onClick={() => { setSelectedUser(u); setShowDetailsModal(true); }}
                                                 style={{
-                                                    background: '#ecfdf5', border: '1px solid #10b981', color: '#059669', padding: '6px 12px', borderRadius: '8px',
-                                                    cursor: 'pointer', fontWeight: 800, fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '5px'
+                                                    background: '#f1f5f9', border: 'none', padding: '6px 12px', borderRadius: '8px',
+                                                    cursor: 'pointer', color: '#0047AB', fontWeight: 700, fontSize: '0.75rem',
+                                                    display: 'flex', alignItems: 'center', gap: '5px'
                                                 }}
                                             >
-                                                <ShieldCheck size={16} weight="bold" /> Approve
+                                                <Eye size={16} weight="bold" /> View
                                             </button>
-                                        ) : (
-                                            <button onClick={() => toggleStatus(u._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: u.status === 'Active' ? '#10b981' : '#cbd5e1', transition: 'all 0.2s' }}>
-                                                {u.status === 'Active' ? <ToggleRight size={32} weight="fill" /> : <ToggleLeft size={32} weight="fill" />}
-                                            </button>
-                                        )}
-                                    </div>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
+
+                                            {u.status === 'Pending' ? (
+                                                <button
+                                                    onClick={() => toggleStatus(u._id)}
+                                                    style={{
+                                                        background: '#ecfdf5', border: '1px solid #10b981', color: '#059669', padding: '6px 12px', borderRadius: '8px',
+                                                        cursor: 'pointer', fontWeight: 800, fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '5px'
+                                                    }}
+                                                >
+                                                    <ShieldCheck size={16} weight="bold" /> Approve
+                                                </button>
+                                            ) : (
+                                                <button onClick={() => toggleStatus(u._id)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: u.status === 'Active' ? '#10b981' : '#cbd5e1', transition: 'all 0.2s' }}>
+                                                    {u.status === 'Active' ? <ToggleRight size={32} weight="fill" /> : <ToggleLeft size={32} weight="fill" />}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '3fr 2fr', gap: '2rem', marginBottom: '2rem' }}>
+            <div className="admin-main-grid">
                 {/* Section 2: Activity Logs & Audit Trails */}
                 <div className="card" style={{ padding: '1.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-                        <h3 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.2rem', margin: 0 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', marginBottom: '1.5rem', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? '1rem' : '0' }}>
+                        <h3 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: isMobile ? '1.1rem' : '1.2rem', margin: 0 }}>
                             <ListBullets size={24} color="#0047AB" /> Audit Trails & Logs
                         </h3>
-                        <div style={{ display: 'flex', gap: '8px' }}>
+                        <div style={{ display: 'flex', gap: '8px', width: isMobile ? '100%' : 'auto', paddingBottom: isMobile ? '8px' : '0' }} className="scroll-x">
                             {['All', 'Security', 'Finance', 'Automation'].map(filter => (
                                 <button
                                     key={filter}
                                     onClick={() => setLogFilter(filter)}
                                     style={{
+                                        flexShrink: 0,
                                         padding: '5px 12px', borderRadius: '8px', fontSize: '0.8rem', fontWeight: 700,
                                         border: 'none', cursor: 'pointer',
                                         background: logFilter === filter ? '#0047AB' : '#f1f5f9',
                                         color: logFilter === filter ? 'white' : '#64748b'
                                     }}
                                 >
-                                    {filter === 'Security' ? 'Security Logs' : filter}
+                                    {filter === 'Security' ? 'Sec' : filter}
                                 </button>
                             ))}
                         </div>
@@ -500,13 +502,13 @@ const AdminDashboard = ({ setCurrentPage }) => {
                 </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
+            <div className="admin-bottom-grid">
                 {/* Section 4: System-Wide Settings */}
                 <div className="card" style={{ padding: '1.5rem' }}>
                     <h3 style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '1.2rem', marginBottom: '1.5rem', color: '#0f172a' }}>
                         <Globe size={22} color="#0047AB" /> System Configuration
                     </h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '1rem' }}>
                         {[
                             { label: 'Security Logs', icon: <ShieldCheck size={18} />, status: 'View', action: () => setLogFilter('Security'), color: '#0047AB' },
                             { label: 'Real-time Sync', icon: <BellRinging size={18} />, status: realTimeSyncEnabled ? 'On' : 'Off', action: () => setShowSyncModal(true), color: realTimeSyncEnabled ? '#0047AB' : '#ef4444' },
@@ -594,12 +596,51 @@ const AdminDashboard = ({ setCurrentPage }) => {
             )}
 
             <style>{`
+                .admin-stats-grid {
+                    display: grid;
+                    grid-template-columns: repeat(4, 1fr);
+                    gap: 1rem;
+                    margin-bottom: 2rem;
+                }
+                .incident-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, 1fr);
+                    gap: 1.5rem;
+                }
+                .admin-main-grid {
+                    display: grid;
+                    grid-template-columns: 3fr 2fr;
+                    gap: 2rem;
+                    margin-bottom: 2rem;
+                }
+                .admin-bottom-grid {
+                    display: grid;
+                    grid-template-columns: 2fr 1fr;
+                    gap: 2rem;
+                }
+
+                @media (max-width: 1024px) {
+                    .admin-stats-grid {
+                        grid-template-columns: repeat(2, 1fr);
+                    }
+                    .admin-main-grid, .admin-bottom-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+
+                @media (max-width: 768px) {
+                    .incident-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+
+                @media (max-width: 480px) {
+                    .admin-stats-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+
                 .card {
-                    background: white;
-                    border-radius: 20px;
-                    padding: 1.5rem;
-                    box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.05);
-                    border: 1px solid rgba(255, 255, 255, 0.18);
                     transition: all 0.3s ease;
                 }
                 .card:hover {

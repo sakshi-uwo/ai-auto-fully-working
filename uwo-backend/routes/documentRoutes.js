@@ -1,5 +1,7 @@
 import express from 'express';
 import Document from '../models/Document.js';
+import { protect } from '../middleware/authMiddleware.js';
+import NotificationService from '../services/NotificationService.js';
 
 const router = express.Router();
 
@@ -23,10 +25,24 @@ router.get('/', async (req, res) => {
 });
 
 // @route   POST /api/documents
-router.post('/', async (req, res) => {
+router.post('/', protect, async (req, res) => {
     try {
         const newDoc = new Document(req.body);
         const saved = await newDoc.save();
+
+        // Trigger Builder Notification
+        if (req.user && req.user.role?.toLowerCase() === 'builder') {
+            await NotificationService.createBuilderNotification({
+                recipientId: req.user._id,
+                type: 'DOCUMENT_UPLOADED',
+                title: 'Document Uploaded',
+                message: `Document "${saved.fileName || saved.title}" has been successfully uploaded.`,
+                severity: 'medium',
+                projectId: saved.projectId,
+                referenceId: saved._id,
+                showPopup: true
+            });
+        }
 
         const io = req.app.get('io');
         if (io) io.emit('document-added', saved);

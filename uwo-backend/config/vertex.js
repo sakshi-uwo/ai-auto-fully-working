@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Dual-mode initialization: Try Gemini API Key first, fallback to Vertex AI
 const apiKey = process.env.GEMINI_API_KEY;
 const projectId = process.env.GCP_PROJECT_ID;
-const location = 'us-central1';
+const location = 'asia-south1';
 const keyFilePath = path.join(__dirname, '../google_cloud_credentials.json');
 
 let genAI;
@@ -42,7 +42,7 @@ else if (projectId) {
 }
 
 // Model name - gemini-2.0-flash-001 is available in us-central1
-export const modelName = "gemini-2.0-flash-001";
+export const modelName = "gemini-2.5-flash";
 
 const systemInstructionText = `You are AI-AUTO , the internal intelligent sales and operations assistant developed for the AI-AUTO Builder Platform.
 

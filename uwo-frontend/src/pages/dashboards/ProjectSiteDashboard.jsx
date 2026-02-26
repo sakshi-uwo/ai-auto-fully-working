@@ -9,8 +9,7 @@ import {
     CaretRight, CheckSquare, ImageSquare, PlayCircle, X,
     PencilLine, FloppyDisk
 } from '@phosphor-icons/react';
-import axios from 'axios';
-import { API_BASE_URL } from '../../config/api';
+import api from '../../services/api';
 import socketService from '../../services/socket';
 import SiteLogModal from '../../components/SiteLogModal';
 import ReportIncidentModal from '../../components/ReportIncidentModal';
@@ -57,11 +56,11 @@ const ProjectSiteDashboard = ({ setCurrentPage }) => {
     const fetchAllData = async () => {
         try {
             const [tasksRes, materialsRes, logsRes, incidentsRes, attStatsRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/tasks`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/materials`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/site-ops/logs`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/site-ops/incidents`).catch(() => ({ data: [] })),
-                axios.get(`${API_BASE_URL}/attendance/stats`).catch(() => ({ data: { totalWorkers: 0, present: 0 } }))
+                api.get('/tasks').catch(() => ({ data: [] })),
+                api.get('/materials').catch(() => ({ data: [] })),
+                api.get('/site-ops/logs').catch(() => ({ data: [] })),
+                api.get('/site-ops/incidents').catch(() => ({ data: [] })),
+                api.get('/attendance/stats').catch(() => ({ data: { totalWorkers: 0, present: 0 } }))
             ]);
 
             setDailyTasks(tasksRes.data || []);
@@ -80,7 +79,7 @@ const ProjectSiteDashboard = ({ setCurrentPage }) => {
         if (!quickLog.trim()) return;
         setIsSavingLog(true);
         try {
-            await axios.post(`${API_BASE_URL}/site-ops/logs`, {
+            await api.post('/site-ops/logs', {
                 type: 'general',
                 description: quickLog,
                 timestamp: new Date()
@@ -105,12 +104,12 @@ const ProjectSiteDashboard = ({ setCurrentPage }) => {
                 formData.append('type', 'general');
                 formData.append('description', `Progress ${mediaType === 'photo' ? 'Photo' : 'Video'} Uploaded`);
 
-                await axios.post(`${API_BASE_URL}/upload/media`, formData, {
+                await api.post('/upload/media', formData, {
                     headers: { 'Content-Type': 'multipart/form-data' }
                 });
             } else {
                 // URL Upload
-                await axios.post(`${API_BASE_URL}/site-ops/logs`, {
+                await api.post('/site-ops/logs', {
                     type: 'general',
                     description: `Progress ${mediaType === 'photo' ? 'Photo' : 'Video'} Link Added`,
                     photos: mediaType === 'photo' ? [mediaUrl] : [],
@@ -131,8 +130,8 @@ const ProjectSiteDashboard = ({ setCurrentPage }) => {
     const handleUpdateIncident = async () => {
         if (!selectedIncident?._id) return;
         try {
-            const { data: updated } = await axios.patch(
-                `${API_BASE_URL}/site-ops/incidents/${selectedIncident._id}`,
+            const { data: updated } = await api.patch(
+                `/site-ops/incidents/${selectedIncident._id}`,
                 editIncidentData
             );
             setSelectedIncident(updated);

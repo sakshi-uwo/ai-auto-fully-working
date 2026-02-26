@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
 import {
     X, Plus, Pencil, Calendar, List, ChartBar,
     TrendUp, CheckCircle, Clock, WarningCircle,
@@ -7,7 +7,7 @@ import {
     Tag, Timer, HardHat, Info, FloppyDisk,
     ArrowLeft, CaretLeft, PlusCircle, ArrowRight
 } from '@phosphor-icons/react';
-import { API_BASE_URL } from '../../config/api';
+
 import socketService from '../../services/socket';
 
 const CATEGORIES = ['Structural', 'Finishing', 'Inspection', 'Electrical', 'Plumbing', 'Other'];
@@ -44,7 +44,7 @@ const ManageSchedule = ({ setCurrentPage }) => {
 
     const fetchTasks = async () => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/tasks`);
+            const res = await api.get('/tasks');
             setTasks(res.data);
         } catch (err) {
             console.error('Error fetching tasks:', err);
@@ -56,7 +56,7 @@ const ManageSchedule = ({ setCurrentPage }) => {
     const handleAddTask = async (e) => {
         e.preventDefault();
         try {
-            await axios.post(`${API_BASE_URL}/tasks`, formData);
+            await api.post('/tasks', formData);
             setShowAddTask(false);
             setFormData({
                 task: '', category: 'Structural', locationArea: '',
@@ -71,7 +71,7 @@ const ManageSchedule = ({ setCurrentPage }) => {
 
     const handleUpdateTask = async (id, data) => {
         try {
-            await axios.patch(`${API_BASE_URL}/tasks/${id}`, data);
+            await api.patch(`/tasks/${id}`, data);
             setEditingTask(null);
             fetchTasks();
         } catch (err) {

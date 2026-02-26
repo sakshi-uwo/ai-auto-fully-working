@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import { X, Notebook, CloudSun, Clock, Camera, PaperPlaneRight } from '@phosphor-icons/react';
-import { API_BASE_URL } from '../config/api';
+
 
 const SiteLogModal = ({ onClose }) => {
     const [logType, setLogType] = useState('general');
@@ -12,7 +12,7 @@ const SiteLogModal = ({ onClose }) => {
         e.preventDefault();
         setLoading(true);
         try {
-            await axios.post(`${API_BASE_URL}/site-ops/logs`, {
+            await api.post('/site-ops/logs', {
                 type: logType,
                 description,
                 timestamp: new Date()

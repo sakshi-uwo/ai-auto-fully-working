@@ -29,6 +29,11 @@ const CreateProjectModal = ({ onClose, onSave, project }) => {
         currency: 'USD',
         paymentMode: 'Milestone-based',
         automationEnabled: project?.automation?.enabled || false,
+        builder: project?.assignedTo?.name || '',
+        civilEngineer: '',
+        siteManager: '',
+        qc: '',
+        architect: '',
     });
 
     const [activeSection, setActiveSection] = useState(1);

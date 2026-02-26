@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { User, Bell, Palette, ShieldCheck, Database, SlidersHorizontal } from '@phosphor-icons/react';
 
-const Settings = ({ theme: currentTheme, setTheme }) => {
-    const [activeTab, setActiveTab] = useState('profile');
+const Settings = ({ theme: currentTheme, setTheme, initialTab = 'profile' }) => {
+    const isMobile = window.innerWidth <= 1024;
+    const [activeTab, setActiveTab] = React.useState(initialTab);
 
     const tabs = [
         { id: 'profile', label: 'Profile Settings', icon: <User size={20} /> },
@@ -21,7 +22,7 @@ const Settings = ({ theme: currentTheme, setTheme }) => {
                             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Personal Information</h3>
                             <p style={{ fontSize: '0.85rem', color: 'var(--charcoal)', opacity: 0.7 }}>Update your personal details and how others see you.</p>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: '1rem' }}>
                             <div className="input-group">
                                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '6px' }}>Full Name</label>
                                 <input type="text" defaultValue="Alex Rodriguez" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--glass-border)', background: 'var(--white)', color: 'var(--text-main)' }} />
@@ -40,7 +41,7 @@ const Settings = ({ theme: currentTheme, setTheme }) => {
                             <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '0.5rem' }}>Theme Settings</h3>
                             <p style={{ fontSize: '0.85rem', color: 'var(--charcoal)', opacity: 0.7 }}>Customize the visual experience for your dashboard.</p>
                         </div>
-                        <div style={{ display: 'flex', gap: '1rem' }}>
+                        <div style={{ display: 'flex', gap: '1rem', flexDirection: isMobile ? 'column' : 'row' }}>
                             {['Light', 'Dark', 'Glass'].map(t => {
                                 const modeKey = t.toLowerCase();
                                 const isActive = currentTheme === modeKey;
@@ -76,10 +77,17 @@ const Settings = ({ theme: currentTheme, setTheme }) => {
                 <p style={{ color: 'var(--charcoal)', fontSize: '0.9rem', marginTop: '5px' }}>Configure your AI-AUTO environment and account security.</p>
             </div>
 
-            <div className="card" style={{ flex: 1, display: 'flex', padding: 0, overflow: 'hidden' }}>
+            <div className="card" style={{ flex: 1, display: 'flex', padding: 0, overflow: 'hidden', flexDirection: isMobile ? 'column' : 'row' }}>
                 {/* Settings Sidebar */}
-                <div style={{ width: '240px', background: 'var(--pivot-blue-soft)', borderRight: '1px solid var(--glass-border)', padding: '1.5rem' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{
+                    width: isMobile ? '100%' : '240px',
+                    background: 'var(--pivot-blue-soft)',
+                    borderRight: isMobile ? 'none' : '1px solid var(--glass-border)',
+                    borderBottom: isMobile ? '1px solid var(--glass-border)' : 'none',
+                    padding: isMobile ? '1rem' : '1.5rem',
+                    overflowX: isMobile ? 'auto' : 'visible'
+                }}>
+                    <div style={{ display: 'flex', flexDirection: isMobile ? 'row' : 'column', gap: '0.5rem' }} className={isMobile ? 'scroll-x' : ''}>
                         {tabs.map(tab => (
                             <div
                                 key={tab.id}
@@ -100,7 +108,7 @@ const Settings = ({ theme: currentTheme, setTheme }) => {
                 </div>
 
                 {/* Settings Content */}
-                <div style={{ flex: 1, padding: '2.5rem', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: 1, padding: isMobile ? '1.5rem' : '2.5rem', display: 'flex', flexDirection: 'column' }}>
                     <div style={{ flex: 1 }}>
                         {renderTabContent()}
                     </div>

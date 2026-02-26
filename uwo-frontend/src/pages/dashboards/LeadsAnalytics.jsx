@@ -90,17 +90,17 @@ const LeadsAnalytics = () => {
         Hot: {
             ...getStatusData('Hot'),
             color: '#ff6b6b',
-            inventory: { soldPercent: 88, available: 12 }
+            inventory: { soldPercent: 0, available: 0 }
         },
         Warm: {
             ...getStatusData('Warm'),
             color: '#ff9f4d',
-            inventory: { soldPercent: 45, available: 55 }
+            inventory: { soldPercent: 0, available: 0 }
         },
         Cold: {
             ...getStatusData('Cold'),
             color: '#4d9fff',
-            inventory: { soldPercent: 12, available: 88 }
+            inventory: { soldPercent: 0, available: 0 }
         }
     };
 
@@ -112,9 +112,10 @@ const LeadsAnalytics = () => {
     ];
 
     const total = chartData.reduce((acc, curr) => acc + curr.value, 0);
-    const size = 320;
-    const radius = 120;
-    const strokeWidth = 60;
+    const isMobile = window.innerWidth <= 768;
+    const size = isMobile ? 260 : 320;
+    const radius = isMobile ? 90 : 120;
+    const strokeWidth = isMobile ? 45 : 60;
     const center = size / 2;
     const circumference = 2 * Math.PI * radius;
 
@@ -124,21 +125,21 @@ const LeadsAnalytics = () => {
 
     return (
         <div
-            style={{ padding: '2rem', height: '100%', display: 'flex', flexDirection: 'column' }}
+            style={{ padding: isMobile ? '1rem' : '2rem', height: '100%', display: 'flex', flexDirection: 'column', paddingBottom: '4rem' }}
             onDoubleClick={() => setSelectedType(null)}
         >
-            <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <div>
-                    <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Leads Overview</h1>
-                    <p style={{ color: 'var(--charcoal)', fontSize: '0.9rem', marginTop: '5px' }}>
-                        Visual distribution of lead statuses and their impact on operational metrics.
+            <div style={{ marginBottom: '2rem', display: 'flex', justifyContent: 'space-between', alignItems: isMobile ? 'flex-start' : 'center', flexDirection: isMobile ? 'column' : 'row', gap: '1rem' }}>
+                <div style={{ flex: 1 }}>
+                    <h1 style={{ fontSize: isMobile ? '1.5rem' : '1.8rem', fontWeight: 700 }}>Leads Overview</h1>
+                    <p style={{ color: 'var(--charcoal)', fontSize: '0.85rem', marginTop: '5px' }}>
+                        Distribution of lead statuses and operational metrics.
                     </p>
                 </div>
                 <button
                     onClick={handleSimulateLead}
                     disabled={simulating}
                     style={{
-                        padding: '12px 20px',
+                        padding: '10px 16px',
                         background: 'var(--pivot-blue)',
                         color: 'white',
                         border: 'none',
@@ -147,31 +148,30 @@ const LeadsAnalytics = () => {
                         cursor: 'pointer',
                         boxShadow: '0 4px 15px rgba(0, 71, 171, 0.2)',
                         transition: 'all 0.3s ease',
-                        opacity: simulating ? 0.7 : 1
+                        opacity: simulating ? 0.7 : 1,
+                        fontSize: '0.8rem',
+                        marginTop: isMobile ? '1rem' : '0'
                     }}
                 >
-                    {simulating ? 'Processing...' : 'Simulate Real-time Lead'}
+                    {simulating ? '...' : 'Simulate Lead'}
                 </button>
             </div>
 
             <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                <div style={{ display: 'flex', gap: '2rem', alignItems: 'stretch' }}>
+                <div style={{ display: 'flex', gap: '2rem', alignItems: 'stretch', flexWrap: 'wrap' }}>
                     <div className="card" style={{
-                        flex: '0 0 420px',
+                        flex: isMobile ? '1 1 100%' : '0 0 420px',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'center',
                         alignItems: 'center',
-                        padding: '2.5rem',
+                        padding: isMobile ? '1.5rem' : '2.5rem',
                         position: 'relative',
                         overflow: 'hidden'
                     }}>
                         <div style={{ flexShrink: 0, textAlign: 'center', transition: 'var(--transition)', zIndex: 1, width: '100%' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px', marginBottom: '2rem' }}>
                                 <h2 style={{ fontSize: '1.2rem', fontWeight: 600, margin: 0 }}>Lead Status Distribution</h2>
-                                {!hasLeads && (
-                                    <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--pivot-blue)', background: 'var(--pivot-blue-soft)', padding: '4px 10px', borderRadius: '12px' }}>DEMO DATA</span>
-                                )}
                             </div>
                             <div style={{ position: 'relative', width: size, height: size, margin: '0 auto' }}>
                                 <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
@@ -238,8 +238,9 @@ const LeadsAnalytics = () => {
 
                     <div className="card" style={{
                         flex: 1,
+                        minWidth: isMobile ? '100%' : '400px',
                         opacity: hoveredType || selectedType ? 1 : 0.4,
-                        padding: '2.5rem',
+                        padding: isMobile ? '1.5rem' : '2.5rem',
                         transition: 'all 0.4s ease',
                         border: (hoveredType || selectedType) ? `1px solid ${analyticsData[hoveredType || selectedType].color}40` : '1px solid var(--glass-border)',
                     }}>
@@ -250,7 +251,7 @@ const LeadsAnalytics = () => {
                                     <h3 style={{ fontSize: '1.5rem', fontWeight: 800 }}>{(hoveredType || selectedType)} Lead Impact</h3>
                                 </div>
 
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2.5rem' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: isMobile ? '1.5rem' : '2.5rem' }}>
                                     <div style={{ display: 'flex', flexDirection: 'column', gap: '2.5rem' }}>
                                         <section>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: analyticsData[hoveredType || selectedType].color, marginBottom: '12px' }}>
@@ -316,14 +317,14 @@ const LeadsAnalytics = () => {
 
                 {/* Lead Source Performance - NEW SECTION */}
                 <div className="card" style={{ padding: '2rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2rem', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem', alignItems: 'flex-start', flexDirection: isMobile ? 'column' : 'row' }}>
                         <div>
-                            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, margin: 0 }}>Lead Source Performance</h2>
-                            <p style={{ fontSize: '0.85rem', color: 'var(--charcoal)', opacity: 0.7, marginTop: '4px' }}>Analyze which platforms are driving the most engagement for Yug AMC</p>
+                            <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>Lead Source Performance</h2>
+                            <p style={{ fontSize: '0.8rem', color: 'var(--charcoal)', opacity: 0.7, marginTop: '4px' }}>Analyze which platforms are driving leads</p>
                         </div>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '3rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, 1fr)', gap: isMobile ? '1rem' : '3rem' }}>
                         {[
                             { label: 'WhatsApp', key: 'WhatsApp', color: '#25D366' },
                             { label: 'Instagram', key: 'Instagram', color: '#E4405F' },
@@ -331,8 +332,8 @@ const LeadsAnalytics = () => {
                             { label: 'Website', key: 'Website', color: '#1877F2' }
                         ].map((platform, idx) => {
                             const count = leads.filter(l => l.source === platform.key).length;
-                            const percentage = leads.length > 0 ? (count / leads.length) * 100 : [40, 25, 45, 15][idx];
-                            const displayCount = hasLeads ? count : [12, 8, 15, 5][idx]; // Demo value if no leads at all in DB
+                            const percentage = leads.length > 0 ? (count / leads.length) * 100 : 0;
+                            const displayCount = hasLeads ? count : 0; // Removing demo values if no leads at all in DB
 
                             return (
                                 <div key={idx} style={{ marginBottom: '1.5rem' }}>
@@ -367,36 +368,38 @@ const LeadsAnalytics = () => {
                         <h2 style={{ fontSize: '1.3rem', fontWeight: 700 }}>Leads Management</h2>
                     </div>
 
-                    <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 10px' }}>
-                        <thead>
-                            <tr style={{ textAlign: 'left', color: 'var(--charcoal)', opacity: 0.7 }}>
-                                <th style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: 700 }}>Lead Name</th>
-                                <th style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: 700 }}>Project Interest</th>
-                                <th style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: 700 }}>Status</th>
-                                <th style={{ padding: '0.8rem', fontSize: '0.9rem', fontWeight: 700 }}>Last Activity</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {leads.slice(0, 10).map((lead, i) => (
-                                <tr key={i} className="table-row" style={{ fontSize: '0.95rem', background: 'rgba(255, 255, 255, 0.5)' }}>
-                                    <td style={{ padding: '1rem 0.8rem', fontWeight: 700, color: 'var(--soft-black)', borderTopLeftRadius: '10px', borderBottomLeftRadius: '10px' }}>
-                                        {lead.name || lead.user?.name || 'Valued Lead'}
-                                    </td>
-                                    <td style={{ padding: '1.2rem 0.8rem' }}>{lead.projectInterest || 'General Inquiry'}</td>
-                                    <td style={{ padding: '1.2rem 0.8rem' }}>
-                                        <span style={{
-                                            padding: '6px 12px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700,
-                                            background: lead.status === 'Hot' ? '#ffebeb' : (lead.status === 'Warm' ? '#fff4eb' : '#ebf4ff'),
-                                            color: lead.status === 'Hot' ? '#ff4d4d' : (lead.status === 'Warm' ? '#ff9f4d' : '#4d9fff'),
-                                        }}>
-                                            {lead.status}
-                                        </span>
-                                    </td>
-                                    <td style={{ padding: '1.2rem 0.8rem' }}>{new Date(lead.createdAt).toLocaleDateString()}</td>
+                    <div style={{ overflowX: 'auto' }}>
+                        <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: '0 10px', minWidth: isMobile ? '600px' : 'auto' }}>
+                            <thead>
+                                <tr style={{ textAlign: 'left', color: 'var(--charcoal)', opacity: 0.7 }}>
+                                    <th style={{ padding: '0.8rem', fontSize: '0.8rem', fontWeight: 700 }}>Lead Name</th>
+                                    <th style={{ padding: '0.8rem', fontSize: '0.8rem', fontWeight: 700 }}>Interest</th>
+                                    <th style={{ padding: '0.8rem', fontSize: '0.8rem', fontWeight: 700 }}>Status</th>
+                                    <th style={{ padding: '0.8rem', fontSize: '0.8rem', fontWeight: 700 }}>Activity</th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {leads.slice(0, 10).map((lead, i) => (
+                                    <tr key={i} className="table-row" style={{ fontSize: '0.95rem', background: 'rgba(255, 255, 255, 0.5)' }}>
+                                        <td style={{ padding: '1rem 0.8rem', fontWeight: 700, color: 'var(--soft-black)', borderTopLeftRadius: '10px', borderBottomLeftRadius: '10px' }}>
+                                            {lead.name || lead.user?.name || 'Valued Lead'}
+                                        </td>
+                                        <td style={{ padding: '1.2rem 0.8rem' }}>{lead.projectInterest || 'General Inquiry'}</td>
+                                        <td style={{ padding: '1.2rem 0.8rem' }}>
+                                            <span style={{
+                                                padding: '6px 12px', borderRadius: '20px', fontSize: '0.75rem', fontWeight: 700,
+                                                background: lead.status === 'Hot' ? '#ffebeb' : (lead.status === 'Warm' ? '#fff4eb' : '#ebf4ff'),
+                                                color: lead.status === 'Hot' ? '#ff4d4d' : (lead.status === 'Warm' ? '#ff9f4d' : '#4d9fff'),
+                                            }}>
+                                                {lead.status}
+                                            </span>
+                                        </td>
+                                        <td style={{ padding: '1.2rem 0.8rem' }}>{new Date(lead.createdAt).toLocaleDateString()}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 

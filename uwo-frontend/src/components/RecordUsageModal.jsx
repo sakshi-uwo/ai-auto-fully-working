@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import {
     X, Package, WarningCircle, CheckCircle, ArrowDown,
     ArrowUp, FloppyDisk, Truck, Clipboard, User,
     CalendarBlank, ListChecks, Note, PaperclipHorizontal,
     ArrowsClockwise
 } from '@phosphor-icons/react';
-import { API_BASE_URL } from '../config/api';
+
 
 const MATERIAL_CATALOG = [
     { item: 'Cement (Grade 43)', category: 'Cement', unit: 'Bags' },
@@ -90,7 +90,7 @@ const RecordUsageModal = ({ onClose, onSuccess, materials = [], tasks = [] }) =>
 
         setLoading(true);
         try {
-            await axios.post(`${API_BASE_URL}/materials/record-usage`, {
+            await api.post('/materials/record-usage', {
                 materialId: selectedMaterialId,
                 quantityUsed: qty,
                 purpose, source, linkedTask, remarks,

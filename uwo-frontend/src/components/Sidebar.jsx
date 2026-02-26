@@ -1,9 +1,9 @@
 import React from 'react';
-import { SquaresFour, Buildings, UsersThree, CalendarCheck, Gear, SignOut, Cube, ChartBar } from '@phosphor-icons/react';
+import { SquaresFour, Buildings, UsersThree, CalendarCheck, Gear, SignOut, Cube, ChartBar, PaperPlaneTilt } from '@phosphor-icons/react';
 
 import { authService } from '../services/api';
 
-const Sidebar = ({ currentPage, setCurrentPage, onLogout }) => {
+const Sidebar = ({ currentPage, setCurrentPage, onLogout, isMobile, isOpen, onClose }) => {
     const user = authService.getCurrentUser();
 
     // Define role-based navigation
@@ -12,20 +12,17 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout }) => {
             { id: 'dashboard', label: 'Dashboard', icon: <SquaresFour size={24} /> },
         ];
 
-        switch (user?.role) {
+        switch (user?.role?.toLowerCase()) {
             case 'admin':
                 return [
                     ...baseItems,
                     { id: 'projects', label: 'Projects', icon: <Buildings size={24} /> },
                     { id: 'leads', label: 'Leads Analytics', icon: <UsersThree size={24} /> },
                     { id: 'visits', label: 'Site Visits', icon: <CalendarCheck size={24} /> },
+                    { id: 'bulk-email', label: 'Bulk Email', icon: <PaperPlaneTilt size={24} /> },
                 ];
             case 'builder':
-                return [
-                    ...baseItems,
-                    { id: 'projects', label: 'Portfolio', icon: <Buildings size={24} /> },
-                    { id: 'leads', label: 'Leads Analytics', icon: <UsersThree size={24} /> },
-                ];
+                return baseItems;
             case 'civil_engineer':
                 return [
                     ...baseItems,
@@ -58,6 +55,9 @@ const Sidebar = ({ currentPage, setCurrentPage, onLogout }) => {
         position: 'fixed',
         height: '100vh',
         zIndex: 100,
+        transition: 'transform 0.3s ease',
+        transform: isMobile && !isOpen ? 'translateX(-100%)' : 'translateX(0)',
+        boxShadow: isMobile && isOpen ? '10px 0 30px rgba(0,0,0,0.3)' : 'none',
     };
 
     const navLinkStyle = (active) => ({

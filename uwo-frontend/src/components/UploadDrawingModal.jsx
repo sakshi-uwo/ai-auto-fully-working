@@ -1,7 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { X, UploadSimple, FilePdf, CheckCircle, Warning, Trash, Blueprint, CaretDown } from '@phosphor-icons/react';
-import axios from 'axios';
-import { API_BASE_URL } from '../config/api';
+import api from '../services/api';
 
 const UploadDrawingModal = ({ onClose, projects, onSuccess }) => {
     const [formData, setFormData] = useState({
@@ -102,7 +101,7 @@ const UploadDrawingModal = ({ onClose, projects, onSuccess }) => {
                 status: 'Submitted'
             };
 
-            await axios.post(`${API_BASE_URL}/support`, payload);
+            await api.post('/support', payload);
             setStatus('success');
             setTimeout(() => {
                 onSuccess && onSuccess();

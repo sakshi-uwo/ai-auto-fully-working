@@ -16,7 +16,7 @@ const ROLE_MAP = {
 
 const generateAccessToken = (id) => {
     return jwt.sign({ id }, process.env.JWT_SECRET, {
-        expiresIn: '15m'
+        expiresIn: '1h'
     });
 };
 
@@ -88,6 +88,18 @@ router.post('/login', async (req, res) => {
             maxAge: 7 * 24 * 60 * 60 * 1000
         });
 
+        // 6. Audit Login Notification (Builder Only)
+        if (mappedRole === 'builder') {
+            await NotificationService.createBuilderNotification({
+                recipientId: user._id,
+                type: 'USER_ACTION',
+                title: 'Login Successful',
+                message: `Builder ${user.name} logged into the dashboard.`,
+                severity: 'low',
+                showPopup: false // requirement: Do not show a popup to the Builder
+            });
+        }
+
         return res.json({
             token: accessToken,
             user: {
@@ -110,7 +122,10 @@ router.post('/login', async (req, res) => {
 // @desc    Get new access token
 router.post('/refresh-token', async (req, res) => {
     const refreshToken = req.cookies?.refreshToken;
-    if (!refreshToken) return res.status(401).json({ error: 'No refresh token provided' });
+    if (!refreshToken) {
+        console.warn('⚠️  Auth: Refresh attempt without cookie');
+        return res.status(401).json({ error: 'No refresh token provided' });
+    }
 
     try {
         const decoded = jwt.verify(refreshToken, process.env.JWT_SECRET);

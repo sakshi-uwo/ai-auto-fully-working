@@ -17,6 +17,7 @@ const SummaryCard = ({ icon: Icon, title, value }) => (
 );
 
 const CalendarPreview = ({ visits = [] }) => {
+    const isMobile = window.innerWidth <= 1024;
     const [currentDate, setCurrentDate] = React.useState(new Date());
     const [selectedDate, setSelectedDate] = React.useState(new Date().getDate());
     const days = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -76,8 +77,8 @@ const CalendarPreview = ({ visits = [] }) => {
             </div>
 
             <div className="calendar-grid">
-                {days.map(day => (
-                    <div key={day} className="calendar-day-label">{day}</div>
+                {days.map((day, idx) => (
+                    <div key={`${day}-${idx}`} className="calendar-day-label">{day}</div>
                 ))}
                 {blanks.map(blank => (
                     <div key={`blank-${blank}`} className="calendar-day blank"></div>
@@ -117,6 +118,7 @@ const CalendarPreview = ({ visits = [] }) => {
 };
 
 const SiteVisits = () => {
+    const isMobile = window.innerWidth <= 1024;
     const [visits, setVisits] = useState([]);
     const [loading, setLoading] = useState(true);
 

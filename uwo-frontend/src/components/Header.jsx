@@ -1,11 +1,11 @@
 import React from 'react';
-import { MagnifyingGlass, Bell, ChatCircleDots } from '@phosphor-icons/react';
+import { MagnifyingGlass, Bell, ChatCircleDots, List, X } from '@phosphor-icons/react';
 import socketService from '../services/socket';
 import { notificationService } from '../services/api';
 import NotificationPanel from './NotificationPanel';
-import { useNavigate } from 'react-router-dom';
+import toast from 'react-hot-toast';
 
-const Header = ({ user, onLogout }) => {
+const Header = ({ user, onLogout, setCurrentPage, onNavToSettings, isMobile, onToggleSidebar }) => {
     // const [isConnected, setIsConnected] = React.useState(socketService.socket?.connected || false);
     const [showNotifications, setShowNotifications] = React.useState(false);
     const [notifications, setNotifications] = React.useState([]);
@@ -24,9 +24,8 @@ const Header = ({ user, onLogout }) => {
     };
 
     // Helper to map priority to UI type
-    const getNotificationType = (priority) => {
-        switch (priority) {
-            case 'urgent': return 'Hot';
+    const getNotificationType = (severity) => {
+        switch (severity) {
             case 'high': return 'Hot';
             case 'medium': return 'Warm';
             case 'low': return 'Cold';
@@ -43,9 +42,9 @@ const Header = ({ user, onLogout }) => {
                 id: n._id,
                 title: n.title,
                 time: formatTime(n.createdAt),
-                type: getNotificationType(n.priority),
+                type: getNotificationType(n.severity || n.priority),
                 detail: n.message,
-                status: n.status
+                status: n.isRead ? 'read' : 'unread'
             }));
             setNotifications(mapped);
             setUnread(mapped.some(n => n.status === 'unread'));
@@ -66,22 +65,42 @@ const Header = ({ user, onLogout }) => {
             }
         }
 
-        socketService.on('notification', (notif) => {
-            console.log('[REAL-TIME] Notification received:', notif.title);
+        const handleNewNotification = (notif) => {
+            console.log('%c[REAL-TIME] Notification received:', 'color: #0047AB; font-weight: bold;', notif);
+            console.log('[REAL-TIME] showPopup value:', notif.showPopup);
+
+            // Show toast if requested
+            if (notif.showPopup) {
+                toast.success(notif.message, {
+                    duration: 4000,
+                    position: 'top-right',
+                    style: {
+                        background: '#0047AB',
+                        color: '#fff',
+                        borderRadius: '12px',
+                        fontWeight: '600'
+                    }
+                });
+            }
+
             const newNotif = {
                 id: notif._id || Date.now(),
                 title: notif.title,
                 time: 'Just now',
-                type: getNotificationType(notif.priority),
+                type: getNotificationType(notif.severity || notif.priority),
                 detail: notif.message,
                 status: 'unread'
             };
             setNotifications(prev => [newNotif, ...prev]);
             setUnread(true);
-        });
+        };
+
+        socketService.on('notification', handleNewNotification);
+        socketService.on('builder-notification', handleNewNotification);
 
         return () => {
             socketService.off('notification');
+            socketService.off('builder-notification');
         };
     }, [user?._id, user?.role]);
 
@@ -120,37 +139,52 @@ const Header = ({ user, onLogout }) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 2rem',
+        padding: isMobile ? '0 1rem' : '0 2rem',
         position: 'sticky',
         top: 0,
         zIndex: 90,
     };
 
-    const navigate = useNavigate();
-
     const handleSettingsClick = () => {
-        navigate('/app/settings', { state: { activeTab: 'notifications' } });
+        if (onNavToSettings) {
+            onNavToSettings('notifications');
+        } else {
+            setCurrentPage('settings');
+        }
         setShowNotifications(false);
     };
 
     return (
         <header style={headerStyle}>
-            <div className="search-bar" style={{
-                display: 'flex',
-                alignItems: 'center',
-                background: 'var(--light-grey)',
-                padding: '0.5rem 1rem',
-                borderRadius: 'var(--radius-md)',
-                width: '300px',
-                border: '1px solid transparent',
-                transition: 'var(--transition)'
-            }}>
-                <MagnifyingGlass size={20} />
-                <input
-                    type="text"
-                    placeholder="Search leads, projects..."
-                    style={{ border: 'none', background: 'transparent', outline: 'none', marginLeft: '10px', width: '100%' }}
-                />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                {isMobile && (
+                    <button
+                        onClick={onToggleSidebar}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+                    >
+                        <List size={28} color="var(--charcoal)" />
+                    </button>
+                )}
+
+                {!isMobile && (
+                    <div className="search-bar" style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        background: 'var(--light-grey)',
+                        padding: '0.5rem 1rem',
+                        borderRadius: 'var(--radius-md)',
+                        width: '300px',
+                        border: '1px solid transparent',
+                        transition: 'var(--transition)'
+                    }}>
+                        <MagnifyingGlass size={20} />
+                        <input
+                            type="text"
+                            placeholder="Search leads, projects..."
+                            style={{ border: 'none', background: 'transparent', outline: 'none', marginLeft: '10px', width: '100%' }}
+                        />
+                    </div>
+                )}
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', position: 'relative' }}>
@@ -169,22 +203,25 @@ const Header = ({ user, onLogout }) => {
 
                     {showNotifications && (
                         <div style={{
-                            position: 'absolute', top: '50px', right: '-10px',
+                            position: 'absolute',
+                            top: '50px',
+                            right: isMobile ? '-40px' : '-10px',
                             zIndex: 1000
                         }}>
                             <NotificationPanel
                                 notifications={notifications}
                                 onMarkRead={handleMarkAllRead}
                                 onSettingsClick={handleSettingsClick}
+                                onClose={() => setShowNotifications(false)}
                             />
                         </div>
                     )}
                 </div>
 
                 <div className="profile" style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={onLogout}>
-                    <div style={{ textAlign: 'right' }}>
+                    <div style={{ textAlign: 'right' }} className="mobile-hide">
                         <p style={{ fontWeight: 600, fontSize: '0.9rem', margin: 0 }}>{user?.name || 'Administrator'}</p>
-                        <p style={{ fontSize: '0.75rem', color: 'var(--charcoal)', margin: 0, textTransform: 'capitalize' }}>{user?.role?.replace('_', ' ') || 'User'} (Tap to Logout)</p>
+                        <p style={{ fontSize: '0.75rem', color: 'var(--charcoal)', margin: 0, textTransform: 'capitalize' }}>{user?.role?.replace('_', ' ') || 'User'}</p>
                     </div>
                     <img src={`https://ui-avatars.com/api/?name=${user?.name || 'Admin'}&background=0047AB&color=fff`} alt="Profile" style={{ width: '36px', height: '36px', borderRadius: '50%' }} />
                 </div>

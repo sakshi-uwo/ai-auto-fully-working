@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
 import { API_BASE_URL } from '../../config/api';
 import {
     HouseLine, CaretRight, ChartPieSlice, CurrencyDollar,
@@ -35,10 +35,7 @@ const ClientDashboard = () => {
     });
 
     const [timeline, setTimeline] = useState([]);
-    const [documents, setDocuments] = useState([
-        { id: 1, name: 'Floor_Plan_v3.pdf', type: 'Design', status: 'Approved', date: '2026-02-10' },
-        { id: 2, name: 'Material_Selection_Opt2.pdf', type: 'Specs', status: 'Action Required', date: '2026-02-17' },
-    ]);
+    const [documents, setDocuments] = useState([]);
 
     const [invoices, setInvoices] = useState([]);
     const [queries, setQueries] = useState([]);
@@ -116,7 +113,7 @@ const ClientDashboard = () => {
 
     const fetchAllData = async () => {
         try {
-            const projectsRes = await axios.get(`${API_BASE_URL}/projects`);
+            const projectsRes = await api.get('/projects');
 
             // Robust matching: Check both .id and ._id for the user and the assignedTo object
             const userId = user?.id || user?._id;
@@ -146,7 +143,7 @@ const ClientDashboard = () => {
 
     const fetchDocuments = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/site-ops/logs?project=${projectId}`);
+            const res = await api.get(`/site-ops/logs?project=${projectId}`);
             const docs = [];
             res.data.forEach(log => {
                 if (log.documents && log.documents.length > 0) {
@@ -168,7 +165,7 @@ const ClientDashboard = () => {
 
     const fetchTasks = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/tasks/project/${projectId}`);
+            const res = await api.get(`/tasks/project/${projectId}`);
             setTasks(res.data);
         } catch (err) { console.error("Task error:", err); }
     };
@@ -176,21 +173,21 @@ const ClientDashboard = () => {
     const fetchSupport = async (userId) => {
         if (!userId) return;
         try {
-            const res = await axios.get(`${API_BASE_URL}/support/user/${userId}`);
+            const res = await api.get(`/support/user/${userId}`);
             setQueries(res.data);
         } catch (err) { console.error("Support error:", err); }
     };
 
     const fetchTimeline = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/milestones/project/${projectId}`);
+            const res = await api.get(`/milestones/project/${projectId}`);
             setTimeline(res.data);
         } catch (err) { console.error("Timeline error:", err); }
     };
 
     const fetchFinancials = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/projects/${projectId}`);
+            const res = await api.get(`/projects/${projectId}`);
             const p = res.data;
             const budgetVal = parseFloat(p.budget.replace(/[^0-9.]/g, '')) || 0;
             const spentVal = parseFloat(p.spent.replace(/[^0-9.]/g, '')) || 0;
@@ -207,21 +204,21 @@ const ClientDashboard = () => {
 
     const fetchInvoices = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/payments/project/${projectId}`);
+            const res = await api.get(`/payments/project/${projectId}`);
             setInvoices(res.data);
         } catch (err) { console.error("Invoices error:", err); }
     };
 
     const fetchExpenses = async (projectId) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/expenses/project/${projectId}`);
+            const res = await api.get(`/expenses/project/${projectId}`);
             setExpenses(res.data);
         } catch (err) { console.error("Expenses error:", err); }
     };
 
     const handleTicketSubmit = async (data) => {
         try {
-            await axios.post(`${API_BASE_URL}/support`, {
+            await api.post('/support', {
                 email: user.email,
                 issueType: data.type,
                 message: data.description,
@@ -281,32 +278,34 @@ const ClientDashboard = () => {
         </div>
     );
 
+    const isMobile = window.innerWidth <= 768;
+
     return (
-        <div style={{ padding: '2rem', maxWidth: '1600px', margin: '0 auto', fontFamily: 'Inter, sans-serif' }}>
+        <div style={{ padding: isMobile ? '0.75rem' : '1.5rem', maxWidth: '1600px', margin: '0 auto', fontFamily: 'Inter, sans-serif' }}>
             {/* Header */}
-            <div style={{ marginBottom: '2.5rem' }}>
-                <h1 style={{ color: '#0f172a', marginBottom: '0.5rem', fontWeight: 800, fontSize: '2rem' }}>Welcome Home, Client</h1>
-                <p style={{ color: '#64748b', fontWeight: 500, fontSize: '1rem' }}>
-                    Tracking progress for <span style={{ fontWeight: 700, color: 'var(--pivot-blue)' }}>{project.name}</span>
+            <div style={{ marginBottom: '2rem' }}>
+                <h1 style={{ color: '#0f172a', marginBottom: '0.2rem', fontWeight: 800, fontSize: isMobile ? '1.5rem' : '2.2rem' }}>Welcome Home</h1>
+                <p style={{ color: '#64748b', fontWeight: 500, fontSize: '0.9rem' }}>
+                    Tracking <span style={{ fontWeight: 700, color: 'var(--pivot-blue)' }}>{project.name}</span>
                 </p>
             </div>
 
             {/* Main Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
+            <div className="client-grid">
 
                 {/* Left Column */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
                     {/* 1. Project Progress & 4. Timeline */}
                     <FeatureCard
-                        title="Project Timeline & Progress"
+                        title="Timeline & Progress"
                         icon={<CalendarCheck size={24} color="#2563eb" weight="fill" />}
                         action="Full Schedule"
                         onActionClick={() => setShowScheduleModal(true)}
                     >
                         <div style={{ marginBottom: '2rem' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
-                                <span style={{ fontWeight: 700, color: '#334155' }}>Overall Completion</span>
+                                <span style={{ fontWeight: 700, color: '#334155', fontSize: '0.9rem' }}>Overall Completion</span>
                                 <span style={{ fontWeight: 800, color: '#2563eb' }}>{project.progress || 0}%</span>
                             </div>
                             <div style={{ height: '10px', background: '#f1f5f9', borderRadius: '5px', overflow: 'hidden' }}>
@@ -314,26 +313,34 @@ const ClientDashboard = () => {
                             </div>
                         </div>
 
-                        <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
-                            {/* Simple line behind steps */}
-                            <div style={{ position: 'absolute', top: '15px', left: '0', right: '0', height: '2px', background: '#e2e8f0', zIndex: 0 }}></div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative', flexDirection: isMobile ? 'column' : 'row', gap: isMobile ? '1.5rem' : '0' }}>
+                            {/* Simple line behind steps (desktop only) */}
+                            {!isMobile && <div style={{ position: 'absolute', top: '15px', left: '0', right: '0', height: '2px', background: '#e2e8f0', zIndex: 0 }}></div>}
 
                             {timeline.length > 0 ? timeline.map((step) => (
-                                <div key={step._id} style={{ position: 'relative', zIndex: 1, textAlign: 'center', width: `${100 / Math.max(1, timeline.length)}%` }}>
+                                <div key={step._id} style={{
+                                    position: 'relative', zIndex: 1, textAlign: isMobile ? 'left' : 'center',
+                                    width: isMobile ? '100%' : `${100 / Math.max(1, timeline.length)}%`,
+                                    display: isMobile ? 'flex' : 'block',
+                                    alignItems: isMobile ? 'center' : 'initial',
+                                    gap: isMobile ? '15px' : '0'
+                                }}>
                                     <div style={{
-                                        width: '32px', height: '32px', borderRadius: '50%', margin: '0 auto 10px',
+                                        width: '32px', height: '32px', borderRadius: '50%', margin: isMobile ? '0' : '0 auto 10px',
                                         background: step.status === 'Completed' ? '#16a34a' : step.status === 'In Progress' ? '#2563eb' : 'white',
                                         border: `2px solid ${step.status === 'Completed' ? '#16a34a' : step.status === 'In Progress' ? '#2563eb' : '#cbd5e1'}`,
-                                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white'
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', flexShrink: 0
                                     }}>
                                         {step.status === 'Completed' && <CheckCircle size={16} weight="bold" />}
                                         {step.status === 'In Progress' && <Clock size={16} weight="bold" />}
                                     </div>
-                                    <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>{step.title}</div>
-                                    <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{new Date(step.date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</div>
+                                    <div>
+                                        <div style={{ fontWeight: 700, fontSize: '0.85rem', color: '#1e293b' }}>{step.title}</div>
+                                        <div style={{ fontSize: '0.75rem', color: '#64748b' }}>{new Date(step.date).toLocaleDateString()}</div>
+                                    </div>
                                 </div>
                             )) : (
-                                <div style={{ textAlign: 'center', width: '100%', color: '#94a3b8', fontSize: '0.85rem', padding: '10px' }}>No milestones scheduled yet.</div>
+                                <div style={{ textAlign: 'center', width: '100%', color: '#94a3b8', fontSize: '0.85rem' }}>No milestones scheduled.</div>
                             )}
                         </div>
                     </FeatureCard>
@@ -345,7 +352,7 @@ const ClientDashboard = () => {
                         action="Transaction History"
                         onActionClick={() => setShowTransactionHistory(true)}
                     >
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem', marginBottom: '2rem' }}>
+                        <div className="finance-grid">
                             <div style={{ padding: '15px', background: '#f0fdf4', borderRadius: '12px', border: '1px solid #dcfce7' }}>
                                 <div style={{ fontSize: '0.8rem', color: '#166534', fontWeight: 600 }}>Total Budget</div>
                                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#14532d' }}>{financials.totalBudget}</div>
@@ -472,6 +479,28 @@ const ClientDashboard = () => {
             </div>
 
             <style>{`
+                .client-grid {
+                    display: grid;
+                    grid-template-columns: 2fr 1fr;
+                    gap: 2rem;
+                }
+                .finance-grid {
+                    display: grid;
+                    grid-template-columns: 1fr 1fr;
+                    gap: 2rem;
+                    margin-bottom: 2rem;
+                }
+                @media (max-width: 1024px) {
+                    .client-grid {
+                        grid-template-columns: 1fr;
+                    }
+                }
+                @media (max-width: 600px) {
+                    .finance-grid {
+                        grid-template-columns: 1fr;
+                        gap: 1rem;
+                    }
+                }
                 .dashboard-card {
                     transition: all 0.3s ease;
                 }
@@ -480,7 +509,6 @@ const ClientDashboard = () => {
                     transform: translateY(-2px);
                 }
             `}</style>
-
             <QueryFeedbackModal
                 isOpen={showQueryModal}
                 onClose={() => setShowQueryModal(false)}

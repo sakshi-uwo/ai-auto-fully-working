@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_BASE_URL } from '../config/api';
+import api from '../services/api';
 import {
     X, Calendar, Clock, CheckCircle, Warning, ChartLineUp,
     ListChecks, ArrowRight, Timer, MapPin, Users, Flag,
@@ -133,7 +132,7 @@ const ProjectScheduleModal = ({ isOpen, onClose, project, tasks, user = { role: 
         if (!activeAction) return;
 
         try {
-            await axios.patch(`${API_BASE_URL}/tasks/${activeAction.task._id}`, data);
+            await api.patch(`/tasks/${activeAction.task._id}`, data);
 
             const updatedTasks = currentTasks.map(t => {
                 if (t._id === activeAction.task._id) {

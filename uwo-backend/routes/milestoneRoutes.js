@@ -1,5 +1,7 @@
 import express from 'express';
 import Milestone from '../models/Milestone.js';
+import { protect } from '../middleware/authMiddleware.js';
+import NotificationService from '../services/NotificationService.js';
 
 const router = express.Router();
 
@@ -26,10 +28,24 @@ router.get('/project/:projectId', async (req, res) => {
 });
 
 // @route   POST /api/milestones
-router.post('/', async (req, res) => {
+router.post('/', protect, async (req, res) => {
     try {
         const newMilestone = new Milestone(req.body);
         const saved = await newMilestone.save();
+
+        // Trigger Builder Notification
+        if (req.user && req.user.role?.toLowerCase() === 'builder') {
+            await NotificationService.createBuilderNotification({
+                recipientId: req.user._id,
+                type: 'PROJECT_STATUS_UPDATE',
+                title: 'Milestone Updated',
+                message: `Project milestone "${saved.title}" has been updated/added.`,
+                severity: 'medium',
+                projectId: saved.projectId,
+                referenceId: saved._id,
+                showPopup: true
+            });
+        }
 
         const io = req.app.get('io');
         if (io) io.emit('milestoneUpdated', saved);

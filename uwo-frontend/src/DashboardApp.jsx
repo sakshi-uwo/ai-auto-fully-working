@@ -17,6 +17,7 @@ import LeadsAnalytics from './pages/dashboards/LeadsAnalytics';
 import SiteVisits from './pages/dashboards/SiteVisits';
 import ManageAttendance from './pages/dashboards/ManageAttendance';
 import ManageSchedule from './pages/dashboards/ManageSchedule';
+import BulkEmailUpload from './pages/admin/BulkEmailUpload';
 import { authService } from './services/api';
 import socketService from './services/socket';
 import './App.css';
@@ -26,6 +27,20 @@ function DashboardApp() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [user, setUser] = useState(authService.getCurrentUser());
   const [theme, setTheme] = useState(localStorage.getItem('aiauto_theme') || 'glass');
+  const [settingsInitialTab, setSettingsInitialTab] = useState('profile');
+  const [isMobile, setIsMobile] = useState(window.innerWidth <= 1024);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      const mobile = window.innerWidth <= 1024;
+      setIsMobile(mobile);
+      if (!mobile) setSidebarOpen(false); // Close sidebar when moving to desktop
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   useEffect(() => {
     // Simple entrance delay for glassmorphic effect
@@ -53,8 +68,13 @@ function DashboardApp() {
     window.location.href = '/';
   };
 
+  const handleNavToSettings = (tab = 'profile') => {
+    setSettingsInitialTab(tab);
+    setCurrentPage('settings');
+  };
+
   const renderPage = () => {
-    if (currentPage === 'settings') return <Settings theme={theme} setTheme={setTheme} />;
+    if (currentPage === 'settings') return <Settings theme={theme} setTheme={setTheme} initialTab={settingsInitialTab} />;
     if (currentPage === 'reports') return <GlobalReports setCurrentPage={setCurrentPage} />;
     if (currentPage === 'billing') return <BillingAndPlans setCurrentPage={setCurrentPage} />;
     if (currentPage === 'leads') return <LeadsAnalytics />;
@@ -62,6 +82,7 @@ function DashboardApp() {
     if (currentPage === 'projects') return <Projects />;
     if (currentPage === 'manage-attendance') return <ManageAttendance setCurrentPage={setCurrentPage} />;
     if (currentPage === 'manage-schedule') return <ManageSchedule setCurrentPage={setCurrentPage} />;
+    if (currentPage === 'bulk-email') return <BulkEmailUpload />;
 
     // Default to role-based dashboard if current page is 'dashboard' or unknown
     switch (user?.role?.toLowerCase()) {
@@ -80,12 +101,47 @@ function DashboardApp() {
   }
 
   return (
-    <div className={`app-container ${isLoaded ? 'loaded' : ''}`} style={{ display: 'flex', minHeight: '100vh', opacity: isLoaded ? 1 : 0, transition: 'opacity 0.8s ease' }}>
-      <Sidebar currentPage={currentPage} setCurrentPage={setCurrentPage} onLogout={handleLogout} />
+    <div className={`app-container ${isLoaded ? 'loaded' : ''}`} style={{ display: 'flex', minHeight: '100vh', opacity: isLoaded ? 1 : 0, transition: 'opacity 0.8s ease', position: 'relative' }}>
+      <Sidebar
+        currentPage={currentPage}
+        setCurrentPage={(page) => {
+          setCurrentPage(page);
+          if (isMobile) setSidebarOpen(false); // Close on mobile navigation
+        }}
+        onLogout={handleLogout}
+        isMobile={isMobile}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
 
-      <main style={{ flex: 1, marginLeft: '260px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-        <Header user={user} onLogout={handleLogout} />
-        <div className="content-area" style={{ flex: 1 }}>
+      {/* Mobile Overlay */}
+      {isMobile && sidebarOpen && (
+        <div
+          onClick={() => setSidebarOpen(false)}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', zIndex: 95,
+            backdropFilter: 'blur(4px)', animation: 'fadeIn 0.3s ease'
+          }}
+        />
+      )}
+
+      <main style={{
+        flex: 1,
+        marginLeft: isMobile ? '0' : '260px',
+        display: 'flex',
+        flexDirection: 'column',
+        minWidth: 0,
+        transition: 'margin-left 0.3s ease'
+      }}>
+        <Header
+          user={user}
+          onLogout={handleLogout}
+          setCurrentPage={setCurrentPage}
+          onNavToSettings={handleNavToSettings}
+          isMobile={isMobile}
+          onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
+        />
+        <div className="content-area" style={{ flex: 1, padding: isMobile ? '10px' : '0' }}>
           {renderPage()}
         </div>
       </main>

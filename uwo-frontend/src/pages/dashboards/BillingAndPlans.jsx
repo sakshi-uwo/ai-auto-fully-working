@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
-import { API_BASE_URL } from '../../config/api';
+import api from '../../services/api';
 import socketService from '../../services/socket';
 import { toast } from 'react-hot-toast';
 import {
@@ -33,7 +32,7 @@ const BillingAndPlans = ({ setCurrentPage }) => {
 
     const fetchBilling = async () => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/billing/${userId}`);
+            const res = await api.get(`/billing/${userId}`);
             setBillingData(res.data);
             setPreviewPlan(res.data.plan);
             setLoading(false);
@@ -73,7 +72,7 @@ const BillingAndPlans = ({ setCurrentPage }) => {
     const toggleAutoRenew = async () => {
         try {
             const newStatus = !billingData.autoRenew;
-            const res = await axios.patch(`${API_BASE_URL}/billing/${userId}`, { autoRenew: newStatus });
+            const res = await api.patch(`/billing/${userId}`, { autoRenew: newStatus });
             setBillingData(res.data);
             toast.success(`Auto-renew ${newStatus ? 'enabled' : 'disabled'}`);
         } catch (err) {
@@ -83,7 +82,7 @@ const BillingAndPlans = ({ setCurrentPage }) => {
 
     const handlePlanUpgrade = async (planName) => {
         try {
-            const res = await axios.patch(`${API_BASE_URL}/billing/${userId}`, { plan: planName });
+            const res = await api.patch(`/billing/${userId}`, { plan: planName });
             setBillingData(res.data);
             toast.success(`Successfully switched to ${planName} plan!`);
         } catch (err) {

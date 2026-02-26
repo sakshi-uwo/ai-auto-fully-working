@@ -427,13 +427,13 @@ const Projects = () => {
     return (
         <div style={{ padding: '2rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
-                <div>
-                    <h1 style={{ fontSize: '1.8rem', fontWeight: 700 }}>Active Projects</h1>
-                    <p style={{ color: 'var(--charcoal)', fontSize: '0.9rem', marginTop: '5px' }}>
-                        Manage construction sites. Showing {filteredProjects.length} project{filteredProjects.length !== 1 ? 's' : ''}
+                <div style={{ flex: 1 }}>
+                    <h1 style={{ fontSize: '1.6rem', fontWeight: 700 }}>Active Projects</h1>
+                    <p style={{ color: 'var(--charcoal)', fontSize: '0.85rem', marginTop: '5px' }}>
+                        Manage construction sites.
                     </p>
                 </div>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', width: '100%', overflowX: 'auto', paddingBottom: '10px' }} className="scroll-x">
                     {['All', 'Active', 'Upcoming', 'Completed'].map((filter) => (
                         <button
                             key={filter}
@@ -477,38 +477,39 @@ const Projects = () => {
                             </span>
                         </button>
                     ))}
-                    <button
-                        onClick={() => setIsModalOpen(true)}
-                        style={{
-                            background: 'var(--pivot-blue)',
-                            color: 'white',
-                            border: 'none',
-                            padding: '10px 18px',
-                            borderRadius: 'var(--radius-md)',
-                            cursor: 'pointer',
-                            fontWeight: 700,
-                            fontSize: '0.9rem',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            transition: 'all 0.3s ease',
-                            boxShadow: '0 2px 8px rgba(0,71,171,0.2)'
-                        }}
-                        onMouseEnter={(e) => {
-                            e.currentTarget.style.background = '#003d99';
-                            e.currentTarget.style.transform = 'translateY(-2px)';
-                            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,71,171,0.3)';
-                        }}
-                        onMouseLeave={(e) => {
-                            e.currentTarget.style.background = 'var(--pivot-blue)';
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,71,171,0.2)';
-                        }}
-                    >
-                        <Plus size={20} weight="bold" />
-                        Add Project
-                    </button>
                 </div>
+                <button
+                    onClick={() => setIsModalOpen(true)}
+                    style={{
+                        background: 'var(--pivot-blue)',
+                        color: 'white',
+                        border: 'none',
+                        padding: '10px 18px',
+                        borderRadius: 'var(--radius-md)',
+                        cursor: 'pointer',
+                        fontWeight: 700,
+                        fontSize: '0.9rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        transition: 'all 0.3s ease',
+                        boxShadow: '0 2px 8px rgba(0,71,171,0.2)',
+                        marginTop: '0.5rem'
+                    }}
+                    onMouseEnter={(e) => {
+                        e.currentTarget.style.background = '#003d99';
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.boxShadow = '0 4px 12px rgba(0,71,171,0.3)';
+                    }}
+                    onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'var(--pivot-blue)';
+                        e.currentTarget.style.transform = 'translateY(0)';
+                        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,71,171,0.2)';
+                    }}
+                >
+                    <Plus size={20} weight="bold" />
+                    Add Project
+                </button>
             </div>
 
             {filteredProjects.length > 0 ? (

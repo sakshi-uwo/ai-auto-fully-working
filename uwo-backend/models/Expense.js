@@ -16,6 +16,11 @@ const expenseSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     },
+    status: {
+        type: String,
+        enum: ['Pending', 'Approved', 'Declined'],
+        default: 'Pending',
+    },
     projectId: {
         type: mongoose.Schema.Types.ObjectId,
         ref: 'Project',

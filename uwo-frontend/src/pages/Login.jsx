@@ -56,44 +56,47 @@ const Login = () => {
         setStep('enter-credentials');
     };
 
+    const isMobile = window.innerWidth <= 768;
+
     return (
         <div style={{
             height: '100vh', width: '100vw', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'linear-gradient(135deg, #f8faff 0%, #e8efff 100%)', position: 'fixed', top: 0, left: 0, zIndex: 9999
+            background: 'linear-gradient(135deg, #f8faff 0%, #e8efff 100%)', position: 'fixed', top: 0, left: 0, zIndex: 9999,
+            padding: isMobile ? '1rem' : '0'
         }}>
             {/* Background Decoration */}
             <div style={{
-                position: 'fixed', width: '600px', height: '600px', borderRadius: '50%',
+                position: 'fixed', width: isMobile ? '300px' : '600px', height: isMobile ? '300px' : '600px', borderRadius: '50%',
                 background: 'radial-gradient(circle, var(--pivot-blue-soft) 0%, transparent 70%)',
                 top: '-10%', right: '-10%', zIndex: -1, opacity: 0.5
             }}></div>
             <div style={{
-                position: 'fixed', width: '400px', height: '400px', borderRadius: '50%',
+                position: 'fixed', width: isMobile ? '200px' : '400px', height: isMobile ? '200px' : '400px', borderRadius: '50%',
                 background: 'radial-gradient(circle, var(--pivot-blue-soft) 0%, transparent 70%)',
                 bottom: '-5%', left: '-5%', zIndex: -1, opacity: 0.3
             }}></div>
 
             <div className="card" style={{
-                width: '100%', maxWidth: '450px', padding: '3rem', display: 'flex', flexDirection: 'column',
-                alignItems: 'center', gap: '2rem', boxShadow: '0 20px 50px rgba(0, 71, 171, 0.1)',
+                width: '100%', maxWidth: '450px', padding: isMobile ? '1.5rem' : '3rem', display: 'flex', flexDirection: 'column',
+                alignItems: 'center', gap: isMobile ? '1.5rem' : '2rem', boxShadow: '0 20px 50px rgba(0, 71, 171, 0.1)',
                 background: 'rgba(255, 255, 255, 0.8)', backdropFilter: 'blur(20px)',
                 border: '1px solid rgba(255, 255, 255, 0.5)', animation: 'fadeInUp 0.6s cubic-bezier(0.165, 0.84, 0.44, 1)'
             }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
                     <div style={{
-                        width: '70px', height: '70px',
+                        width: isMobile ? '60px' : '70px', height: isMobile ? '60px' : '70px',
                         borderRadius: '18px',
                         background: '#ffffff',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        marginBottom: '1.2rem',
+                        marginBottom: isMobile ? '0.8rem' : '1.2rem',
                         boxShadow: '0 8px 30px rgba(0, 71, 171, 0.15)',
                         border: '1px solid rgba(0, 71, 171, 0.1)'
                     }}>
-                        <img src="/logo/AI-Auto.png" alt="AI-AUTO Logo" style={{ width: '45px', height: '45px', objectFit: 'contain' }} />
+                        <img src="/logo/AI-Auto.png" alt="AI-AUTO Logo" style={{ width: isMobile ? '35px' : '45px', height: isMobile ? '35px' : '45px', objectFit: 'contain' }} />
                     </div>
-                    <h1 style={{ fontSize: '2.5rem', fontWeight: 900, color: '#003380', letterSpacing: '-0.5px' }}>AI-AUTO</h1>
-                    <p style={{ color: '#2c3e50', fontSize: '1rem', fontWeight: 600 }}>
-                        {step === 'select-role' ? 'Select a role to enter' : (selectedRole?.label + ' Login')}
+                    <h1 style={{ fontSize: isMobile ? '1.8rem' : '2.5rem', fontWeight: 900, color: '#003380', letterSpacing: '-0.5px' }}>AI-AUTO</h1>
+                    <p style={{ color: '#2c3e50', fontSize: isMobile ? '0.9rem' : '1rem', fontWeight: 600 }}>
+                        {step === 'select-role' ? 'Select role' : (selectedRole?.label + ' Login')}
                     </p>
                 </div>
 
